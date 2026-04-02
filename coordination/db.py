@@ -1,0 +1,306 @@
+from __future__ import annotations
+
+from typing import Any, Optional
+import psycopg
+from psycopg.rows import dict_row
+
+from config import settings
+
+
+def get_conn():
+    return psycopg.connect(settings.dsn, row_factory=dict_row)
+
+
+def get_agent_by_agent_id(agent_id: str) -> Optional[dict[str, Any]]:
+    sql = """
+    SELECT id, agent_id, name, platform, role, model, status
+    FROM agents
+    WHERE agent_id = %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (agent_id,))
+            return cur.fetchone()
+
+
+def get_startup_resume(agent_id: str) -> Optional[dict[str, Any]]:
+    document_id_map = {
+        "codex-supervisor": "codex-supervisor-startup-resume",
+        "codex-backend": "codex-backend-startup-resume",
+        "gemini-frontend": "gemini-frontend-startup-resume",
+    }
+    document_id = document_id_map.get(agent_id)
+    if not document_id:
+        return None
+
+    sql = """
+    SELECT id, document_id, title, content, version, updated_at
+    FROM documents
+    WHERE document_id = %s
+      AND is_active = TRUE
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (document_id,))
+            return cur.fetchone()
+
+
+def fetch_pending_messages(agent_id: str, limit: int = 10) -> list[dict[str, Any]]:
+    sql = """
+    SELECT
+        m.id,
+        m.message_id,
+        m.message_type,
+        m.priority,
+        m.title,
+        m.content,
+        m.related_document_id,
+        m.parent_message_id,
+        m.correlation_id,
+        m.status,
+        m.created_at,
+        af.agent_id AS from_agent,
+        at.agent_id AS to_agent
+    FROM agent_messages m
+    JOIN agents at ON m.to_agent_id = at.id
+    LEFT JOIN agents af ON m.from_agent_id = af.id
+    WHERE at.agent_id = %s
+      AND m.status = 'pending'
+    ORDER BY m.priority ASC, m.created_at ASC
+    LIMIT %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (agent_id, limit))
+            return cur.fetchall()
+
+
+def mark_message_processed(message_id: str) -> None:
+    sql = """
+    UPDATE agent_messages
+    SET status = 'processed',
+        acked_at = NOW(),
+        processed_at = NOW()
+    WHERE message_id = %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (message_id,))
+        conn.commit()
+
+
+def insert_reply_message(
+    *,
+    message_id: str,
+    from_agent_id: str,
+    to_agent_id: str,
+    message_type: str,
+    title: str,
+    content: str,
+    parent_message_id: Optional[str] = None,
+    correlation_id: Optional[str] = None,
+    related_document_id: Optional[str] = None,
+    priority: int = 5,
+) -> None:
+    sql = """
+    INSERT INTO agent_messages (
+        message_id,
+        from_agent_id,
+        to_agent_id,
+        message_type,
+        priority,
+        title,
+        content,
+        related_document_id,
+        parent_message_id,
+        correlation_id,
+        status
+    )
+    VALUES (
+        %s,
+        (SELECT id FROM agents WHERE agent_id = %s),
+        (SELECT id FROM agents WHERE agent_id = %s),
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        'pending'
+    )
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                sql,
+                (
+                    message_id,
+                    from_agent_id,
+                    to_agent_id,
+                    message_type,
+                    priority,
+                    title,
+                    content,
+                    related_document_id,
+                    parent_message_id,
+                    correlation_id,
+                ),
+            )
+        conn.commit()
+
+def upsert_document(
+    *,
+    document_id: str,
+    project_name: str,
+    title: str,
+    document_type: str,
+    storage_type: str,
+    content: str,
+    source_agent_id: str | None = None,
+) -> None:
+    sql = """
+    INSERT INTO documents (
+        document_id,
+        project_name,
+        title,
+        document_type,
+        storage_type,
+        content,
+        version,
+        source_agent_id,
+        updated_at
+    )
+    VALUES (
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        1,
+        (SELECT id FROM agents WHERE agent_id = %s),
+        NOW()
+    )
+    ON CONFLICT (document_id)
+    DO UPDATE SET
+        content = EXCLUDED.content,
+        version = documents.version + 1,
+        source_agent_id = (SELECT id FROM agents WHERE agent_id = %s),
+        updated_at = NOW()
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                sql,
+                (
+                    document_id,
+                    project_name,
+                    title,
+                    document_type,
+                    storage_type,
+                    content,
+                    source_agent_id,
+                    source_agent_id,
+                ),
+            )
+        conn.commit()
+
+def fetch_todo_tasks(agent_id: str, limit: int = 10) -> list[dict]:
+    sql = """
+    SELECT
+        t.id,
+        t.task_id,
+        t.project_name,
+        t.title,
+        t.description,
+        t.task_type,
+        t.priority,
+        t.status,
+        t.related_document_id,
+        t.metadata,
+        t.created_at,
+        a.agent_id AS assignee_agent
+    FROM tasks t
+    JOIN agents a ON t.assignee_agent_id = a.id
+    WHERE a.agent_id = %s
+      AND t.status IN ('todo', 'blocked', 'review')
+    ORDER BY t.priority ASC, t.created_at ASC
+    LIMIT %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (agent_id, limit))
+            return cur.fetchall()
+
+
+def mark_task_doing(task_id: str) -> None:
+    sql = """
+    UPDATE tasks
+    SET status = 'doing',
+        started_at = COALESCE(started_at, NOW()),
+        updated_at = NOW()
+    WHERE task_id = %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (task_id,))
+        conn.commit()
+
+
+def mark_task_done(task_id: str, result_summary: str) -> None:
+    sql = """
+    UPDATE tasks
+    SET status = 'done',
+        result_summary = %s,
+        completed_at = NOW(),
+        updated_at = NOW()
+    WHERE task_id = %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (result_summary, task_id))
+        conn.commit()
+
+
+def mark_task_blocked(task_id: str, result_summary: str) -> None:
+    sql = """
+    UPDATE tasks
+    SET status = 'blocked',
+        result_summary = %s,
+        updated_at = NOW()
+    WHERE task_id = %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (result_summary, task_id))
+        conn.commit()
+
+def fetch_supervisor_updates(limit: int = 20) -> list[dict]:
+    sql = """
+    SELECT
+        m.id,
+        m.message_id,
+        m.message_type,
+        m.priority,
+        m.title,
+        m.content,
+        m.related_document_id,
+        m.parent_message_id,
+        m.correlation_id,
+        m.status,
+        m.created_at,
+        af.agent_id AS from_agent,
+        at.agent_id AS to_agent
+    FROM agent_messages m
+    JOIN agents at ON m.to_agent_id = at.id
+    LEFT JOIN agents af ON m.from_agent_id = af.id
+    WHERE at.agent_id = 'codex-supervisor'
+      AND m.status = 'pending'
+    ORDER BY m.priority ASC, m.created_at ASC
+    LIMIT %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (limit,))
+            return cur.fetchall()
