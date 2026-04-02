@@ -11,6 +11,10 @@ def get_conn():
     return psycopg.connect(settings.dsn, row_factory=dict_row)
 
 
+# =========================
+# Agents / Resume
+# =========================
+
 def get_agent_by_agent_id(agent_id: str) -> Optional[dict[str, Any]]:
     sql = """
     SELECT id, agent_id, name, platform, role, model, status
@@ -45,6 +49,10 @@ def get_startup_resume(agent_id: str) -> Optional[dict[str, Any]]:
             return cur.fetchone()
 
 
+# =========================
+# Messages
+# =========================
+
 def fetch_pending_messages(agent_id: str, limit: int = 10) -> list[dict[str, Any]]:
     sql = """
     SELECT
@@ -72,6 +80,36 @@ def fetch_pending_messages(agent_id: str, limit: int = 10) -> list[dict[str, Any
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(sql, (agent_id, limit))
+            return cur.fetchall()
+
+
+def fetch_supervisor_updates(limit: int = 20) -> list[dict[str, Any]]:
+    sql = """
+    SELECT
+        m.id,
+        m.message_id,
+        m.message_type,
+        m.priority,
+        m.title,
+        m.content,
+        m.related_document_id,
+        m.parent_message_id,
+        m.correlation_id,
+        m.status,
+        m.created_at,
+        af.agent_id AS from_agent,
+        at.agent_id AS to_agent
+    FROM agent_messages m
+    JOIN agents at ON m.to_agent_id = at.id
+    LEFT JOIN agents af ON m.from_agent_id = af.id
+    WHERE at.agent_id = 'codex-supervisor'
+      AND m.status = 'pending'
+    ORDER BY m.priority ASC, m.created_at ASC
+    LIMIT %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (limit,))
             return cur.fetchall()
 
 
@@ -149,6 +187,11 @@ def insert_reply_message(
             )
         conn.commit()
 
+
+# =========================
+# Documents
+# =========================
+
 def upsert_document(
     *,
     document_id: str,
@@ -206,7 +249,12 @@ def upsert_document(
             )
         conn.commit()
 
-def fetch_todo_tasks(agent_id: str, limit: int = 10) -> list[dict]:
+
+# =========================
+# Tasks
+# =========================
+
+def fetch_todo_tasks(agent_id: str, limit: int = 10) -> list[dict[str, Any]]:
     sql = """
     SELECT
         t.id,
@@ -231,6 +279,29 @@ def fetch_todo_tasks(agent_id: str, limit: int = 10) -> list[dict]:
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(sql, (agent_id, limit))
+            return cur.fetchall()
+
+
+def fetch_all_tasks(limit: int = 50) -> list[dict[str, Any]]:
+    sql = """
+    SELECT
+        t.task_id,
+        t.title,
+        t.task_type,
+        t.status,
+        t.priority,
+        t.result_summary,
+        t.created_at,
+        t.updated_at,
+        a.agent_id AS assignee_agent
+    FROM tasks t
+    LEFT JOIN agents a ON t.assignee_agent_id = a.id
+    ORDER BY t.created_at ASC
+    LIMIT %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (limit,))
             return cur.fetchall()
 
 
@@ -275,54 +346,3 @@ def mark_task_blocked(task_id: str, result_summary: str) -> None:
         with conn.cursor() as cur:
             cur.execute(sql, (result_summary, task_id))
         conn.commit()
-
-def fetch_all_tasks(limit: int = 50) -> list[dict]:
-    sql = """
-    SELECT
-        t.task_id,
-        t.title,
-        t.task_type,
-        t.status,
-        t.priority,
-        t.result_summary,
-        t.created_at,
-        t.updated_at,
-        a.agent_id AS assignee_agent
-    FROM tasks t
-    LEFT JOIN agents a ON t.assignee_agent_id = a.id
-    ORDER BY t.created_at ASC
-    LIMIT %s
-    """
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, (limit,))
-            return cur.fetchall()
-
-def fetch_supervisor_updates(limit: int = 20) -> list[dict]:
-    sql = """
-    SELECT
-        m.id,
-        m.message_id,
-        m.message_type,
-        m.priority,
-        m.title,
-        m.content,
-        m.related_document_id,
-        m.parent_message_id,
-        m.correlation_id,
-        m.status,
-        m.created_at,
-        af.agent_id AS from_agent,
-        at.agent_id AS to_agent
-    FROM agent_messages m
-    JOIN agents at ON m.to_agent_id = at.id
-    LEFT JOIN agents af ON m.from_agent_id = af.id
-    WHERE at.agent_id = 'codex-supervisor'
-      AND m.status = 'pending'
-    ORDER BY m.priority ASC, m.created_at ASC
-    LIMIT %s
-    """
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, (limit,))
-            return cur.fetchall()

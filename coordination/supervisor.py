@@ -2,7 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from db import *
+from db import (
+    fetch_all_tasks,
+    fetch_supervisor_updates,
+    get_agent_by_agent_id,
+    get_startup_resume,
+    mark_message_processed,
+    upsert_document,
+)
 
 
 def build_sync_summary(messages: list[dict], tasks: list[dict]) -> str:
@@ -45,6 +52,7 @@ def build_sync_summary(messages: list[dict], tasks: list[dict]) -> str:
 
     return "\n".join(lines)
 
+
 def run_supervisor() -> None:
     agent_id = "codex-supervisor"
     agent = get_agent_by_agent_id(agent_id)
@@ -60,6 +68,8 @@ def run_supervisor() -> None:
         print("----------------------\n")
 
     pending_updates = fetch_supervisor_updates(limit=20)
+    tasks = fetch_all_tasks(limit=50)
+
     print(f"Pending supervisor updates: {len(pending_updates)}")
 
     if not pending_updates:
@@ -69,7 +79,7 @@ def run_supervisor() -> None:
             title="Project Sync Summary",
             document_type="sync_summary",
             storage_type="db",
-            content=build_sync_summary([]),
+            content=build_sync_summary([], tasks),
             source_agent_id=agent_id,
         )
         print("No new supervisor updates. Summary document refreshed.")
@@ -78,7 +88,7 @@ def run_supervisor() -> None:
     for msg in pending_updates:
         print(f"Reviewing {msg['message_id']} from {msg.get('from_agent')}")
         mark_message_processed(msg["message_id"])
-    tasks = fetch_all_tasks(limit=50)
+
     summary_content = build_sync_summary(pending_updates, tasks)
 
     upsert_document(
