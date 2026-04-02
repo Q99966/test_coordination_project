@@ -8,14 +8,18 @@ import uuid
 from db import (
     fetch_todo_tasks,
     get_agent_by_agent_id,
+    get_document,
     get_startup_resume,
     insert_reply_message,
+    mark_task_blocked,
     mark_task_doing,
     mark_task_done,
     update_document_with_lock,
 )
 
 API_CONTRACT_DOCUMENT_ID = "api-contract"
+BACKEND_IMPLEMENTATION_DOCUMENT_ID = "backend-implementation-plan"
+FRONTEND_IMPLEMENTATION_DOCUMENT_ID = "frontend-implementation-plan"
 
 
 def generate_message_id() -> str:
@@ -52,6 +56,28 @@ def is_api_contract_task(task: dict) -> bool:
         for marker in ("draft", "review", "update", "section")
     )
     return mentions_contract and is_contract_authoring and not is_followup_implementation
+
+
+def is_backend_implementation_task(task: dict) -> bool:
+    searchable_text = " ".join(
+        [
+            task.get("title") or "",
+            task.get("description") or "",
+            task.get("related_document_id") or "",
+        ]
+    ).lower()
+    return "backend endpoints from shared api contract" in searchable_text
+
+
+def is_frontend_implementation_task(task: dict) -> bool:
+    searchable_text = " ".join(
+        [
+            task.get("title") or "",
+            task.get("description") or "",
+            task.get("related_document_id") or "",
+        ]
+    ).lower()
+    return "frontend client from shared api contract" in searchable_text
 
 
 def extract_contract_block(content: str, block_name: str) -> str:
@@ -179,7 +205,164 @@ def update_shared_api_contract(agent_id: str, task: dict) -> str:
     return API_CONTRACT_DOCUMENT_ID
 
 
-def handle_task(agent_id: str, task: dict) -> tuple[str, str, str | None]:
+def build_backend_implementation_document(task: dict, api_contract: dict) -> str:
+    version = api_contract.get("version")
+    backend_block = extract_contract_block(api_contract.get("content") or "", "backend")
+    return "\n".join(
+        [
+            "# Backend Implementation Plan",
+            "",
+            f"Source task: {task['task_id']} | {task['title']}",
+            f"Based on api-contract version: {version}",
+            "",
+            "## Implementation Scope",
+            "",
+            "- Implement task polling and task update endpoints defined in the shared API contract.",
+            "- Keep request/response fields aligned with the contract before wiring real business logic.",
+            "",
+            "## Contract Snapshot",
+            "",
+            backend_block,
+            "",
+            "## Backend Delivery Checklist",
+            "",
+            "- Add a polling handler for `GET /api/agents/{agent_id}/tasks` with `status` and `limit` query params.",
+            "- Add an update handler for `POST /api/tasks/{task_id}/updates` that writes `task_update` messages.",
+            "- Return `message_id` in the task update response for traceability.",
+            "- Preserve `related_document_id` so downstream agents can follow shared documents.",
+            "",
+            "## Validation Notes",
+            "",
+            "- Confirm polling order matches current worker assumptions.",
+            "- Confirm task update writes still keep supervisor startup resume / sync summary flow intact.",
+        ]
+    )
+
+
+def build_frontend_implementation_document(task: dict, api_contract: dict) -> str:
+    version = api_contract.get("version")
+    frontend_block = extract_contract_block(api_contract.get("content") or "", "frontend")
+    return "\n".join(
+        [
+            "# Frontend Implementation Plan",
+            "",
+            f"Source task: {task['task_id']} | {task['title']}",
+            f"Based on api-contract version: {version}",
+            "",
+            "## Implementation Scope",
+            "",
+            "- Build the client-side polling/update behavior against the shared API contract.",
+            "- Keep the worker or UI shell tolerant to forward-compatible fields.",
+            "",
+            "## Contract Snapshot",
+            "",
+            frontend_block,
+            "",
+            "## Frontend Delivery Checklist",
+            "",
+            "- Poll task list using stable ordering and preserve `task_id` as the primary client key.",
+            "- Surface `related_document_id` so operators can jump to shared docs such as `api-contract`.",
+            "- Persist or display `message_id` after task update submission as an acknowledgement handle.",
+            "- Ignore unknown response fields without breaking rendering.",
+            "",
+            "## Validation Notes",
+            "",
+            "- Verify the client can tolerate added fields without a deploy-order dependency.",
+            "- Verify shared document references remain visible after polling refreshes.",
+        ]
+    )
+
+
+def write_document(
+    *,
+    document_id: str,
+    title: str,
+    document_type: str,
+    content: str,
+    source_agent_id: str,
+    project_name: str,
+) -> str:
+    update_document_with_lock(
+        document_id=document_id,
+        project_name=project_name,
+        title=title,
+        document_type=document_type,
+        storage_type="db",
+        source_agent_id=source_agent_id,
+        build_content=lambda _current: content,
+    )
+    return document_id
+
+
+def handle_implementation_task(agent_id: str, task: dict) -> tuple[str, str, str | None, str]:
+    api_contract = get_document(API_CONTRACT_DOCUMENT_ID)
+    title = task["title"]
+    description = task.get("description") or ""
+    task_id = task["task_id"]
+
+    if not api_contract:
+        reply_title = f"Task blocked: {title}"
+        reply_content = (
+            f"[{agent_id}] could not complete assigned task.\n\n"
+            f"Task ID: {task_id}\n"
+            f"Title: {title}\n"
+            f"Description: {description}\n\n"
+            "Blocker: required shared document `api-contract` does not exist.\n"
+            "Next step: supervisor should restore or re-seed the API contract flow."
+        )
+        return reply_title, reply_content, API_CONTRACT_DOCUMENT_ID, "blocked"
+
+    backend_ready = has_contract_content(extract_contract_block(api_contract.get("content") or "", "backend"))
+    frontend_ready = has_contract_content(extract_contract_block(api_contract.get("content") or "", "frontend"))
+    if not (backend_ready and frontend_ready):
+        reply_title = f"Task blocked: {title}"
+        reply_content = (
+            f"[{agent_id}] could not complete assigned task.\n\n"
+            f"Task ID: {task_id}\n"
+            f"Title: {title}\n"
+            f"Description: {description}\n\n"
+            f"Blocker: shared document `api-contract` is incomplete (backend_ready={backend_ready}, frontend_ready={frontend_ready}).\n"
+            "Next step: supervisor should wait for both contract sections before implementation."
+        )
+        return reply_title, reply_content, API_CONTRACT_DOCUMENT_ID, "blocked"
+
+    if is_backend_implementation_task(task):
+        related_document_id = write_document(
+            document_id=BACKEND_IMPLEMENTATION_DOCUMENT_ID,
+            title="Backend Implementation Plan",
+            document_type="spec",
+            content=build_backend_implementation_document(task, api_contract),
+            source_agent_id=agent_id,
+            project_name=task.get("project_name") or "voice-assistant",
+        )
+        contribution = "backend implementation plan"
+    else:
+        related_document_id = write_document(
+            document_id=FRONTEND_IMPLEMENTATION_DOCUMENT_ID,
+            title="Frontend Implementation Plan",
+            document_type="design",
+            content=build_frontend_implementation_document(task, api_contract),
+            source_agent_id=agent_id,
+            project_name=task.get("project_name") or "voice-assistant",
+        )
+        contribution = "frontend implementation plan"
+
+    reply_title = f"Task completed: {title}"
+    reply_content = (
+        f"[{agent_id}] completed assigned task.\n\n"
+        f"Task ID: {task_id}\n"
+        f"Title: {title}\n"
+        f"Description: {description}\n\n"
+        f"Shared dependency used: {API_CONTRACT_DOCUMENT_ID}\n"
+        f"Implementation artifact updated: {related_document_id}\n"
+        f"Contribution: {contribution}\n"
+        "Status: done\n"
+        "Next step: supervisor review implementation artifacts and decide follow-up work."
+    )
+    return reply_title, reply_content, related_document_id, "done"
+
+
+def handle_task(agent_id: str, task: dict) -> tuple[str, str, str | None, str]:
     title = task["title"]
     description = task.get("description") or ""
     task_id = task["task_id"]
@@ -200,7 +383,10 @@ def handle_task(agent_id: str, task: dict) -> tuple[str, str, str | None]:
             "Status: done\n"
             "Next step: supervisor review shared API contract and seed follow-up work."
         )
-        return reply_title, reply_content, related_document_id
+        return reply_title, reply_content, related_document_id, "done"
+
+    if is_backend_implementation_task(task) or is_frontend_implementation_task(task):
+        return handle_implementation_task(agent_id, task)
 
     reply_content = (
         f"[{agent_id}] completed assigned task.\n\n"
@@ -210,7 +396,7 @@ def handle_task(agent_id: str, task: dict) -> tuple[str, str, str | None]:
         "Status: done\n"
         "Next step: supervisor review."
     )
-    return reply_title, reply_content, related_document_id
+    return reply_title, reply_content, related_document_id, "done"
 
 
 def run_worker(agent_id: str) -> None:
@@ -233,8 +419,11 @@ def run_worker(agent_id: str) -> None:
         print(f"Processing {task['task_id']} | {task['title']}")
         mark_task_doing(task["task_id"])
 
-        reply_title, reply_content, related_document_id = handle_task(agent_id, task)
-        mark_task_done(task["task_id"], reply_content)
+        reply_title, reply_content, related_document_id, task_status = handle_task(agent_id, task)
+        if task_status == "blocked":
+            mark_task_blocked(task["task_id"], reply_content)
+        else:
+            mark_task_done(task["task_id"], reply_content)
 
         insert_reply_message(
             message_id=generate_message_id(),

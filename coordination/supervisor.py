@@ -17,6 +17,9 @@ from db import (
 )
 
 API_CONTRACT_DOCUMENT_ID = "api-contract"
+BACKEND_IMPLEMENTATION_DOCUMENT_ID = "backend-implementation-plan"
+FRONTEND_IMPLEMENTATION_DOCUMENT_ID = "frontend-implementation-plan"
+INTEGRATION_REVIEW_DOCUMENT_ID = "integration-review-package"
 BACKEND_CONTRACT_TASK_TITLE = "Implement backend API contract draft"
 FRONTEND_CONTRACT_TASK_TITLE = "Implement frontend API contract draft review"
 BACKEND_IMPLEMENTATION_TASK_TITLE = "Implement backend endpoints from shared API contract"
@@ -110,9 +113,174 @@ def ensure_api_contract_document(source_agent_id: str) -> dict[str, object]:
     return get_document(API_CONTRACT_DOCUMENT_ID) or {}
 
 
-def build_sync_summary(messages: list[dict], tasks: list[dict], api_contract: dict | None) -> str:
+def get_document_status(document: dict | None) -> dict[str, object]:
+    if not document:
+        return {
+            "exists": False,
+            "version": None,
+            "source_agent": None,
+        }
+    return {
+        "exists": True,
+        "version": document.get("version"),
+        "source_agent": document.get("source_agent"),
+    }
+
+
+def summarize_document_lines(content: str, limit: int = 4) -> list[str]:
+    lines: list[str] = []
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            continue
+        if line.startswith("<!--") and line.endswith("-->"):
+            continue
+        if line.startswith("Updated at:"):
+            continue
+        if line.startswith("- "):
+            line = line[2:].strip()
+        lines.append(line)
+        if len(lines) >= limit:
+            break
+    return lines
+
+
+def build_integration_review_package(
+    tasks: list[dict],
+    api_contract: dict,
+    backend_implementation: dict,
+    frontend_implementation: dict,
+) -> str:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    relevant_titles = {
+        BACKEND_CONTRACT_TASK_TITLE,
+        FRONTEND_CONTRACT_TASK_TITLE,
+        BACKEND_IMPLEMENTATION_TASK_TITLE,
+        FRONTEND_IMPLEMENTATION_TASK_TITLE,
+    }
+    relevant_tasks = [task for task in tasks if task.get("title") in relevant_titles]
+    open_relevant_tasks = [
+        task for task in relevant_tasks if task.get("status") in {"todo", "doing", "blocked", "review"}
+    ]
+    acceptance_ready = len(open_relevant_tasks) == 0
+
+    lines = [
+        "# Integration Review Package",
+        "",
+        f"Updated at: {now}",
+        "",
+        "## Acceptance Summary",
+        "",
+        f"- Shared API contract version: {api_contract.get('version')}",
+        f"- Backend implementation plan version: {backend_implementation.get('version')}",
+        f"- Frontend implementation plan version: {frontend_implementation.get('version')}",
+        f"- Relevant tasks completed: {len(relevant_tasks) - len(open_relevant_tasks)}/{len(relevant_tasks)}",
+        f"- Acceptance decision: {'accepted for delivery handoff' if acceptance_ready else 'pending follow-up'}",
+        "",
+        "## Reviewed Artifacts",
+        "",
+        f"### {API_CONTRACT_DOCUMENT_ID}",
+        f"- Updated by: {api_contract.get('source_agent')}",
+    ]
+
+    for line in summarize_document_lines(api_contract.get("content") or ""):
+        lines.append(f"- {line}")
+
+    lines.extend(
+        [
+            "",
+            f"### {BACKEND_IMPLEMENTATION_DOCUMENT_ID}",
+            f"- Updated by: {backend_implementation.get('source_agent')}",
+        ]
+    )
+    for line in summarize_document_lines(backend_implementation.get("content") or ""):
+        lines.append(f"- {line}")
+
+    lines.extend(
+        [
+            "",
+            f"### {FRONTEND_IMPLEMENTATION_DOCUMENT_ID}",
+            f"- Updated by: {frontend_implementation.get('source_agent')}",
+        ]
+    )
+    for line in summarize_document_lines(frontend_implementation.get("content") or ""):
+        lines.append(f"- {line}")
+
+    lines.extend(["", "## Recommended Next Actions", ""])
+    if acceptance_ready:
+        lines.extend(
+            [
+                "- Start real endpoint and client implementation against the accepted contract and plans.",
+                "- Keep future changes synchronized by revising `api-contract` before changing request/response fields.",
+                "- Use this package as the handoff document for code delivery and verification.",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "- Resolve remaining open or blocked tasks before delivery handoff.",
+                "- Refresh implementation plans after any API contract changes.",
+            ]
+        )
+
+    return "\n".join(lines)
+
+
+def maybe_refresh_integration_review_package(
+    tasks: list[dict],
+    api_contract: dict | None,
+    backend_implementation: dict | None,
+    frontend_implementation: dict | None,
+) -> dict | None:
+    if not (api_contract and backend_implementation and frontend_implementation):
+        return None
+
+    relevant_titles = {
+        BACKEND_CONTRACT_TASK_TITLE,
+        FRONTEND_CONTRACT_TASK_TITLE,
+        BACKEND_IMPLEMENTATION_TASK_TITLE,
+        FRONTEND_IMPLEMENTATION_TASK_TITLE,
+    }
+    open_relevant_tasks = [
+        task
+        for task in tasks
+        if task.get("title") in relevant_titles and task.get("status") in {"todo", "doing", "blocked", "review"}
+    ]
+    if open_relevant_tasks:
+        return None
+
+    upsert_document(
+        document_id=INTEGRATION_REVIEW_DOCUMENT_ID,
+        project_name="voice-assistant",
+        title="Integration Review Package",
+        document_type="decision_log",
+        storage_type="db",
+        content=build_integration_review_package(
+            tasks,
+            api_contract,
+            backend_implementation,
+            frontend_implementation,
+        ),
+        source_agent_id="codex-supervisor",
+    )
+    return get_document(INTEGRATION_REVIEW_DOCUMENT_ID)
+
+
+def build_sync_summary(
+    messages: list[dict],
+    tasks: list[dict],
+    api_contract: dict | None,
+    backend_implementation: dict | None,
+    frontend_implementation: dict | None,
+    integration_review: dict | None,
+) -> str:
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     api_contract_status = get_api_contract_status(api_contract)
+    backend_implementation_status = get_document_status(backend_implementation)
+    frontend_implementation_status = get_document_status(frontend_implementation)
+    integration_review_status = get_document_status(integration_review)
     lines = [
         "# Project Sync Summary",
         "",
@@ -135,6 +303,13 @@ def build_sync_summary(messages: list[dict], tasks: list[dict], api_contract: di
     if not api_contract_status["exists"]:
         lines.append("- api-contract: not created yet")
     else:
+        if not (api_contract_status["backend_ready"] and api_contract_status["frontend_ready"]):
+            next_gate_line = "- Next seeding gate: wait for both backend/frontend contract updates"
+        elif backend_implementation_status["exists"] and frontend_implementation_status["exists"]:
+            next_gate_line = "- Next seeding gate: implementation artifacts already ready"
+        else:
+            next_gate_line = "- Next seeding gate: implementation tasks allowed"
+
         lines.extend(
             [
                 f"### {API_CONTRACT_DOCUMENT_ID}",
@@ -142,11 +317,40 @@ def build_sync_summary(messages: list[dict], tasks: list[dict], api_contract: di
                 f"- Updated by: {api_contract_status['source_agent']}",
                 f"- Backend section: {'ready' if api_contract_status['backend_ready'] else 'pending'}",
                 f"- Frontend section: {'ready' if api_contract_status['frontend_ready'] else 'pending'}",
-                (
-                    "- Next seeding gate: implementation tasks allowed"
-                    if api_contract_status["backend_ready"] and api_contract_status["frontend_ready"]
-                    else "- Next seeding gate: wait for both backend/frontend contract updates"
-                ),
+                next_gate_line,
+            ]
+        )
+
+    if not backend_implementation_status["exists"]:
+        lines.append(f"- {BACKEND_IMPLEMENTATION_DOCUMENT_ID}: not created yet")
+    else:
+        lines.extend(
+            [
+                f"### {BACKEND_IMPLEMENTATION_DOCUMENT_ID}",
+                f"- Version: {backend_implementation_status['version']}",
+                f"- Updated by: {backend_implementation_status['source_agent']}",
+            ]
+        )
+
+    if not frontend_implementation_status["exists"]:
+        lines.append(f"- {FRONTEND_IMPLEMENTATION_DOCUMENT_ID}: not created yet")
+    else:
+        lines.extend(
+            [
+                f"### {FRONTEND_IMPLEMENTATION_DOCUMENT_ID}",
+                f"- Version: {frontend_implementation_status['version']}",
+                f"- Updated by: {frontend_implementation_status['source_agent']}",
+            ]
+        )
+
+    if not integration_review_status["exists"]:
+        lines.append(f"- {INTEGRATION_REVIEW_DOCUMENT_ID}: not created yet")
+    else:
+        lines.extend(
+            [
+                f"### {INTEGRATION_REVIEW_DOCUMENT_ID}",
+                f"- Version: {integration_review_status['version']}",
+                f"- Updated by: {integration_review_status['source_agent']}",
             ]
         )
 
@@ -182,10 +386,12 @@ def maybe_seed_tasks(pending_update_count: int) -> None:
         print(f"Open tasks already exist: {open_task_count}")
         return
 
-    tasks = fetch_all_tasks(limit=200)
-    existing_titles = {task["title"] for task in tasks}
     api_contract = get_document(API_CONTRACT_DOCUMENT_ID)
     api_contract_status = get_api_contract_status(api_contract)
+    backend_implementation = get_document(BACKEND_IMPLEMENTATION_DOCUMENT_ID)
+    frontend_implementation = get_document(FRONTEND_IMPLEMENTATION_DOCUMENT_ID)
+    backend_implementation_status = get_document_status(backend_implementation)
+    frontend_implementation_status = get_document_status(frontend_implementation)
     next_num = fetch_next_task_number()
 
     created_task_ids: list[str] = []
@@ -231,7 +437,7 @@ def maybe_seed_tasks(pending_update_count: int) -> None:
         print(f"Created tasks: {', '.join(created_task_ids)}")
         return
 
-    if BACKEND_IMPLEMENTATION_TASK_TITLE not in existing_titles:
+    if not backend_implementation_status["exists"]:
         backend_task_id = f"task-{next_num:06d}"
         create_task(
             task_id=backend_task_id,
@@ -248,7 +454,7 @@ def maybe_seed_tasks(pending_update_count: int) -> None:
         created_task_ids.append(backend_task_id)
         next_num += 1
 
-    if FRONTEND_IMPLEMENTATION_TASK_TITLE not in existing_titles:
+    if not frontend_implementation_status["exists"]:
         frontend_task_id = f"task-{next_num:06d}"
         create_task(
             task_id=frontend_task_id,
@@ -296,7 +502,24 @@ def run_supervisor() -> None:
     # 重新读取任务状态，确保 summary 是最新的
     tasks = fetch_all_tasks(limit=50)
     api_contract = get_document(API_CONTRACT_DOCUMENT_ID)
-    summary_content = build_sync_summary(pending_updates, tasks, api_contract)
+    backend_implementation = get_document(BACKEND_IMPLEMENTATION_DOCUMENT_ID)
+    frontend_implementation = get_document(FRONTEND_IMPLEMENTATION_DOCUMENT_ID)
+    integration_review = maybe_refresh_integration_review_package(
+        tasks,
+        api_contract,
+        backend_implementation,
+        frontend_implementation,
+    )
+    if not integration_review:
+        integration_review = get_document(INTEGRATION_REVIEW_DOCUMENT_ID)
+    summary_content = build_sync_summary(
+        pending_updates,
+        tasks,
+        api_contract,
+        backend_implementation,
+        frontend_implementation,
+        integration_review,
+    )
 
     upsert_document(
         document_id="project-sync-summary",
