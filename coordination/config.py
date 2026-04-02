@@ -22,7 +22,7 @@ class Settings:
 
 
 settings = Settings()
-
-print("DB_USER =", repr(settings.db_user))
-print("DB_PASSWORD =", repr(settings.db_password))
-print("DSN =", settings.dsn.replace(settings.db_password, "******") if settings.db_password else settings.dsn)
+if __name__ == "__main__":
+    print("DB_USER =", repr(settings.db_user))
+    print("DB_PASSWORD =", repr(settings.db_password))
+    print("DSN =", settings.dsn.replace(settings.db_password, "******") if settings.db_password else settings.dsn)

@@ -276,6 +276,28 @@ def mark_task_blocked(task_id: str, result_summary: str) -> None:
             cur.execute(sql, (result_summary, task_id))
         conn.commit()
 
+def fetch_all_tasks(limit: int = 50) -> list[dict]:
+    sql = """
+    SELECT
+        t.task_id,
+        t.title,
+        t.task_type,
+        t.status,
+        t.priority,
+        t.result_summary,
+        t.created_at,
+        t.updated_at,
+        a.agent_id AS assignee_agent
+    FROM tasks t
+    LEFT JOIN agents a ON t.assignee_agent_id = a.id
+    ORDER BY t.created_at ASC
+    LIMIT %s
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (limit,))
+            return cur.fetchall()
+
 def fetch_supervisor_updates(limit: int = 20) -> list[dict]:
     sql = """
     SELECT

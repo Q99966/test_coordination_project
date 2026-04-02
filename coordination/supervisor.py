@@ -2,49 +2,48 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from db import (
-    fetch_supervisor_updates,
-    get_agent_by_agent_id,
-    get_startup_resume,
-    mark_message_processed,
-    upsert_document,
-)
+from db import *
 
 
-def build_sync_summary(messages: list[dict]) -> str:
+def build_sync_summary(messages: list[dict], tasks: list[dict]) -> str:
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = [
         "# Project Sync Summary",
         "",
         f"Updated at: {now}",
         "",
-        "## Incoming Updates",
+        "## Task Overview",
         "",
     ]
 
+    if not tasks:
+        lines.append("No tasks.")
+    else:
+        for task in tasks:
+            lines.append(
+                f"- [{task['status']}] {task['task_id']} | {task['title']} | assignee={task.get('assignee_agent')}"
+            )
+
+    lines.extend(["", "## Incoming Updates", ""])
+
     if not messages:
         lines.append("No new updates.")
-        return "\n".join(lines)
-
-    for msg in messages:
-        lines.extend(
-            [
-                f"### {msg['message_id']}",
-                f"- From: {msg.get('from_agent')}",
-                f"- Type: {msg.get('message_type')}",
-                f"- Title: {msg.get('title')}",
-                f"- Parent: {msg.get('parent_message_id')}",
-                f"- Correlation: {msg.get('correlation_id')}",
-                f"- Created: {msg.get('created_at')}",
-                "",
-                "Content:",
-                msg.get("content") or "",
-                "",
-            ]
-        )
+    else:
+        for msg in messages:
+            lines.extend(
+                [
+                    f"### {msg['message_id']}",
+                    f"- From: {msg.get('from_agent')}",
+                    f"- Type: {msg.get('message_type')}",
+                    f"- Title: {msg.get('title')}",
+                    f"- Correlation: {msg.get('correlation_id')}",
+                    "",
+                    msg.get("content") or "",
+                    "",
+                ]
+            )
 
     return "\n".join(lines)
-
 
 def run_supervisor() -> None:
     agent_id = "codex-supervisor"
@@ -79,8 +78,8 @@ def run_supervisor() -> None:
     for msg in pending_updates:
         print(f"Reviewing {msg['message_id']} from {msg.get('from_agent')}")
         mark_message_processed(msg["message_id"])
-
-    summary_content = build_sync_summary(pending_updates)
+    tasks = fetch_all_tasks(limit=50)
+    summary_content = build_sync_summary(pending_updates, tasks)
 
     upsert_document(
         document_id="project-sync-summary",

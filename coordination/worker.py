@@ -3,20 +3,13 @@ from __future__ import annotations
 from datetime import datetime
 import uuid
 
-from db import (
-    fetch_pending_messages,
-    get_agent_by_agent_id,
-    get_startup_resume,
-    insert_reply_message,
-    mark_message_processed,
-)
+from db import *
 
 
 def generate_message_id() -> str:
     now = datetime.now().strftime("%Y%m%d%H%M%S")
     short = uuid.uuid4().hex[:6]
     return f"msg-{now}-{short}"
-
 
 def handle_message(agent_id: str, msg: dict) -> tuple[str, str]:
     """
@@ -48,6 +41,24 @@ def handle_message(agent_id: str, msg: dict) -> tuple[str, str]:
     return reply_title, reply_content
 
 
+def handle_task(agent_id: str, task: dict) -> tuple[str, str]:
+    title = task["title"]
+    description = task.get("description") or ""
+    task_id = task["task_id"]
+
+    reply_title = f"Task completed: {title}"
+    reply_content = (
+        f"[{agent_id}] completed assigned task.\n\n"
+        f"Task ID: {task_id}\n"
+        f"Title: {title}\n"
+        f"Description: {description}\n\n"
+        "Status: done\n"
+        "Next step: supervisor review."
+    )
+    return reply_title, reply_content
+
+
+
 def run_worker(agent_id: str) -> None:
     agent = get_agent_by_agent_id(agent_id)
     if not agent:
@@ -60,18 +71,17 @@ def run_worker(agent_id: str) -> None:
         print("\n--- STARTUP RESUME ---")
         print(resume["content"])
         print("----------------------\n")
-    else:
-        print("No startup resume found.\n")
 
-    pending_messages = fetch_pending_messages(agent_id, limit=10)
-    print(f"Pending messages: {len(pending_messages)}")
+    tasks = fetch_todo_tasks(agent_id, limit=10)
+    print(f"Pending tasks: {len(tasks)}")
 
-    for msg in pending_messages:
-        print(f"\nProcessing {msg['message_id']} | {msg['title']}")
+    for task in tasks:
+        print(f"Processing {task['task_id']} | {task['title']}")
+        mark_task_doing(task["task_id"])
 
-        reply_title, reply_content = handle_message(agent_id, msg)
+        reply_title, reply_content = handle_task(agent_id, task)
 
-        mark_message_processed(msg["message_id"])
+        mark_task_done(task["task_id"], reply_content)
 
         insert_reply_message(
             message_id=generate_message_id(),
@@ -80,17 +90,19 @@ def run_worker(agent_id: str) -> None:
             message_type="task_update",
             title=reply_title,
             content=reply_content,
-            parent_message_id=msg["message_id"],
-            correlation_id=msg.get("correlation_id"),
-            related_document_id=msg.get("related_document_id"),
+            correlation_id=task["task_id"],
+            related_document_id=task.get("related_document_id"),
             priority=5,
         )
 
-        print(f"Processed and replied to {msg['message_id']}")
+        print(f"Completed and reported {task['task_id']}")
 
     print("\nDone.")
 
+import sys
 
 if __name__ == "__main__":
-    # 先从这个开始测试
-    run_worker("gemini-frontend")
+# python worker.py codex-backend
+# python worker.py gemini-frontend
+    agent_id = sys.argv[1]
+    run_worker(agent_id)
