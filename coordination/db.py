@@ -346,3 +346,89 @@ def mark_task_blocked(task_id: str, result_summary: str) -> None:
         with conn.cursor() as cur:
             cur.execute(sql, (result_summary, task_id))
         conn.commit()
+
+def create_task(
+    *,
+    task_id: str,
+    project_name: str,
+    title: str,
+    description: str,
+    task_type: str,
+    priority: int,
+    creator_agent_id: str,
+    assignee_agent_id: str,
+    reviewer_agent_id: str | None = None,
+    related_document_id: str | None = None,
+) -> None:
+    sql = """
+    INSERT INTO tasks (
+        task_id,
+        project_name,
+        title,
+        description,
+        task_type,
+        priority,
+        creator_agent_id,
+        assignee_agent_id,
+        reviewer_agent_id,
+        related_document_id,
+        status
+    )
+    VALUES (
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        %s,
+        (SELECT id FROM agents WHERE agent_id = %s),
+        (SELECT id FROM agents WHERE agent_id = %s),
+        (SELECT id FROM agents WHERE agent_id = %s),
+        %s,
+        'todo'
+    )
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                sql,
+                (
+                    task_id,
+                    project_name,
+                    title,
+                    description,
+                    task_type,
+                    priority,
+                    creator_agent_id,
+                    assignee_agent_id,
+                    reviewer_agent_id,
+                    related_document_id,
+                ),
+            )
+        conn.commit()
+
+
+def count_open_tasks() -> int:
+    sql = """
+    SELECT COUNT(*) AS cnt
+    FROM tasks
+    WHERE status IN ('todo', 'doing', 'blocked', 'review')
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql)
+            row = cur.fetchone()
+            return int(row["cnt"])
+
+
+def fetch_next_task_number() -> int:
+    sql = """
+    SELECT COUNT(*) AS cnt
+    FROM tasks
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql)
+            row = cur.fetchone()
+            return int(row["cnt"]) + 1
+
