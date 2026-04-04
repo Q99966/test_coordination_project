@@ -41,5 +41,7 @@ This repository is a dual-AI coordination prototype built around a shared Postgr
 
 ## Recommended Starting Points
 
+- 使用手册： [docs/USAGE_GUIDE.md](/home/chen/workspace/test_coordination_project/coordination/docs/USAGE_GUIDE.md)
+- 完整架构： [docs/ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md)
 - Demo procedure: [docs/DEMO_RUNBOOK.md](/home/chen/workspace/test_coordination_project/coordination/docs/DEMO_RUNBOOK.md)
 - Windows worker architecture: [docs/WINDOWS_GEMINI_WORKER.md](/home/chen/workspace/test_coordination_project/coordination/docs/WINDOWS_GEMINI_WORKER.md)
