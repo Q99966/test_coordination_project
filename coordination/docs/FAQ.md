@@ -2,8 +2,8 @@
 
 这份文档收录的是当前项目最常见、最容易反复踩到的问题。
 
-如果你想看系统设计，请读 [ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md)。  
-如果你想看常驻运行和恢复策略，请读 [OPERATIONS.md](/home/chen/workspace/test_coordination_project/coordination/docs/OPERATIONS.md)。
+如果你想看系统设计，请读 [ARCHITECTURE.md](ARCHITECTURE.md)。  
+如果你想看常驻运行和恢复策略，请读 [OPERATIONS.md](OPERATIONS.md)。
 
 ## 1. 为什么 Windows 看不到 WSL 生成的文件，或者 WSL 看不到 Windows 生成的文件？
 
@@ -148,7 +148,7 @@ proposal -> review -> promote
 
 用的脚本是：
 
-- [promote_agentic_proposal.py](/home/chen/workspace/test_coordination_project/coordination/promote_agentic_proposal.py)
+- [promote_agentic_proposal.py](../promote_agentic_proposal.py)
 
 ## 7. 什么时候应该用 `-AllowDirectToolEdits`？
 

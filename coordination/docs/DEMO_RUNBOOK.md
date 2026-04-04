@@ -26,7 +26,7 @@ It is not intended for open-ended multi-file exploration. Those tasks should be 
 
 ## Database Environment Variables
 
-Both WSL and Windows use the same variables from [config.py](/home/chen/workspace/test_coordination_project/coordination/config.py).
+Both WSL and Windows use the same variables from [config.py](../config.py).
 
 Default values are:
 
@@ -147,7 +147,7 @@ python -c "from db import update_task_status; update_task_status('task-000015', 
 
 .\start_gemini_worker.ps1 `
   -ProjectName runtime-demo `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -MockResponseFile .\samples\sample_gemini_response.txt `
   -PollSeconds 0
 ```
@@ -172,7 +172,7 @@ python -c "from db import update_task_status; update_task_status('task-000015', 
 
 .\start_gemini_worker.ps1 `
   -ProjectName runtime-demo `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 0
 ```
 
@@ -209,7 +209,7 @@ python demo_server.py
 ```powershell
 .\start_gemini_worker.ps1 `
   -ProjectName runtime-demo `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 0
 ```
 
@@ -229,7 +229,7 @@ After seeding the agentic task, run in Windows PowerShell:
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName runtime-demo `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+  -Workspace <workspace-path>
 ```
 
 Expected result:
@@ -249,7 +249,7 @@ If you want to test the skeleton without real model execution:
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName runtime-demo `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -MockResponseFile .\samples\sample_gemini_agentic_response.txt
 ```
 
@@ -314,7 +314,7 @@ Windows structured worker:
 ```powershell
 .\start_gemini_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 0
 ```
 
@@ -323,7 +323,7 @@ Windows agentic worker, default proposal-only mode:
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+  -Workspace <workspace-path>
 ```
 
 Refresh summary from WSL:
@@ -429,7 +429,7 @@ Windows structured worker:
 ```powershell
 .\start_gemini_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 0
 ```
 
@@ -444,7 +444,7 @@ Windows agentic worker:
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -MockResponseFile .\samples\sample_gemini_agentic_response.txt
 ```
 
@@ -507,7 +507,7 @@ Cause:
 
 Fix:
 
-- Use the updated [start_gemini_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_worker.ps1).
+- Use the updated [start_gemini_worker.ps1](../start_gemini_worker.ps1).
 - Confirm the printed command template includes `-p` and `--approval-mode plan`.
 
 ### `FileNotFoundError: [WinError 2]`
@@ -518,7 +518,7 @@ Cause:
 
 Fix:
 
-- Use the current [gemini_worker.py](/home/chen/workspace/test_coordination_project/coordination/gemini_worker.py), which falls back to shell execution automatically.
+- Use the current [gemini_worker.py](../gemini_worker.py), which falls back to shell execution automatically.
 
 ### Gemini emits prose before JSON
 

@@ -63,13 +63,13 @@ If a task is marked or inferred as `frontend_agentic`, `gemini_worker.py` will r
 
 The runtime demo exposes this explicitly through `POST /api/demo/seed-agentic-task`, which creates a frontend task intended to be rejected by the structured worker.
 
-There is now also a minimal [gemini_agentic_worker.py](/home/chen/workspace/test_coordination_project/coordination/gemini_agentic_worker.py) skeleton for future open-ended frontend tasks. It filters for the `frontend_agentic` route marker and now supports the same structured artifact write-back pattern as the structured worker:
+There is now also a minimal [gemini_agentic_worker.py](../gemini_agentic_worker.py) skeleton for future open-ended frontend tasks. It filters for the `frontend_agentic` route marker and now supports the same structured artifact write-back pattern as the structured worker:
 
 - optional shared document update
 - optional workspace file write
 - `task_update` message back to supervisor
 
-For the primary `voice-assistant` project, [supervisor.py](/home/chen/workspace/test_coordination_project/coordination/supervisor.py) now recognizes the specific blocker emitted by the structured worker and can auto-create an agentic follow-up task instead of leaving the reroute entirely manual.
+For the primary `voice-assistant` project, [supervisor.py](../supervisor.py) now recognizes the specific blocker emitted by the structured worker and can auto-create an agentic follow-up task instead of leaving the reroute entirely manual.
 When such a follow-up exists, the agentic worker prefers the follow-up task and skips re-consuming the original source task.
 
 ## Workspace Options
@@ -123,7 +123,7 @@ This is safer for conflicts, but more complex. For the current prototype, use Op
 
 For safety, code artifacts from the default agentic lane are now redirected into `generated/agentic/` proposal storage instead of overwriting repo files in place. Direct in-place edits are reserved for explicit `-AllowDirectToolEdits` runs.
 
-When you review and accept one of those proposal artifacts, apply it intentionally with [promote_agentic_proposal.py](/home/chen/workspace/test_coordination_project/coordination/promote_agentic_proposal.py) rather than copying files by hand.
+When you review and accept one of those proposal artifacts, apply it intentionally with [promote_agentic_proposal.py](../promote_agentic_proposal.py) rather than copying files by hand.
 
 ## Expected Response Format
 

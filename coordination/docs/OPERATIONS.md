@@ -8,7 +8,7 @@
 - 断网、中断、卡死的恢复方法
 - 常见故障排查
 
-如果你只是想先用起来，请先读 [USAGE_GUIDE.md](/home/chen/workspace/test_coordination_project/coordination/docs/USAGE_GUIDE.md)。
+如果你只是想先用起来，请先读 [USAGE_GUIDE.md](USAGE_GUIDE.md)。
 
 ## 1. 运维目标
 
@@ -70,7 +70,7 @@
 ```powershell
 .\start_gemini_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 15
 ```
 
@@ -81,7 +81,7 @@
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 15
 ```
 
@@ -90,7 +90,7 @@
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -PollSeconds 15 `
   -AllowDirectToolEdits
 ```
@@ -131,7 +131,7 @@ python check_stack_health.py --project-name voice-assistant --scope wsl
 python check_stack_health.py --project-name voice-assistant --scope windows
 ```
 
-如果你已经启用了 [run_wsl_stack.sh](/home/chen/workspace/test_coordination_project/coordination/run_wsl_stack.sh) 或 [run_windows_stack.ps1](/home/chen/workspace/test_coordination_project/coordination/run_windows_stack.ps1)，并且希望“进程不在就直接失败”，再加：
+如果你已经启用了 [run_wsl_stack.sh](../run_wsl_stack.sh) 或 [run_windows_stack.ps1](../run_windows_stack.ps1)，并且希望“进程不在就直接失败”，再加：
 
 ```bash
 python check_stack_health.py --project-name voice-assistant --require-processes
@@ -203,7 +203,7 @@ RUN_HEALTH_CHECK=1 HEALTH_CHECK_DELAY=5 ./run_wsl_stack.sh
 ```powershell
 .\run_windows_stack.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+  -Workspace <workspace-path>
 ```
 
 启动后立即做本平台健康检查：
@@ -211,7 +211,7 @@ RUN_HEALTH_CHECK=1 HEALTH_CHECK_DELAY=5 ./run_wsl_stack.sh
 ```powershell
 .\run_windows_stack.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -RunHealthCheck
 ```
 
@@ -232,7 +232,7 @@ RUN_HEALTH_CHECK=1 HEALTH_CHECK_DELAY=5 ./run_wsl_stack.sh
 ```powershell
 .\run_windows_stack.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -AllowDirectToolEdits
 ```
 
@@ -241,7 +241,7 @@ RUN_HEALTH_CHECK=1 HEALTH_CHECK_DELAY=5 ./run_wsl_stack.sh
 ```powershell
 .\run_windows_stack.ps1 `
   -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -Workspace <workspace-path> `
   -RunHealthCheck `
   -HealthCheckDelaySeconds 5
 ```
@@ -265,7 +265,7 @@ crontab -e
 加入：
 
 ```cron
-*/10 * * * * cd /home/chen/workspace/test_coordination_project/coordination && /usr/bin/python3 recover_interrupted_tasks.py --project-name voice-assistant --stale-minutes 30 >> /tmp/coordination_recover.log 2>&1
+*/10 * * * * cd <workspace-path> && python recover_interrupted_tasks.py --project-name voice-assistant --stale-minutes 30 >> /tmp/coordination_recover.log 2>&1
 ```
 
 查看：
@@ -491,6 +491,6 @@ PY
 
 ## 13. 推荐文档入口
 
-- 使用手册： [USAGE_GUIDE.md](/home/chen/workspace/test_coordination_project/coordination/docs/USAGE_GUIDE.md)
-- 架构文档： [ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md)
-- 演示流程： [DEMO_RUNBOOK.md](/home/chen/workspace/test_coordination_project/coordination/docs/DEMO_RUNBOOK.md)
+- 使用手册： [USAGE_GUIDE.md](USAGE_GUIDE.md)
+- 架构文档： [ARCHITECTURE.md](ARCHITECTURE.md)
+- 演示流程： [DEMO_RUNBOOK.md](DEMO_RUNBOOK.md)

@@ -123,7 +123,7 @@ flowchart TD
 
 文件：
 
-- [supervisor.py](/home/chen/workspace/test_coordination_project/coordination/supervisor.py)
+- [supervisor.py](../supervisor.py)
 
 职责：
 
@@ -139,7 +139,7 @@ flowchart TD
 
 文件：
 
-- [worker.py](/home/chen/workspace/test_coordination_project/coordination/worker.py)
+- [worker.py](../worker.py)
 
 职责：
 
@@ -160,8 +160,8 @@ flowchart TD
 
 文件：
 
-- [gemini_worker.py](/home/chen/workspace/test_coordination_project/coordination/gemini_worker.py)
-- [start_gemini_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_worker.ps1)
+- [gemini_worker.py](../gemini_worker.py)
+- [start_gemini_worker.ps1](../start_gemini_worker.ps1)
 
 职责：
 
@@ -181,8 +181,8 @@ flowchart TD
 
 文件：
 
-- [gemini_agentic_worker.py](/home/chen/workspace/test_coordination_project/coordination/gemini_agentic_worker.py)
-- [start_gemini_agentic_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_agentic_worker.ps1)
+- [gemini_agentic_worker.py](../gemini_agentic_worker.py)
+- [start_gemini_agentic_worker.ps1](../start_gemini_agentic_worker.ps1)
 
 职责：
 
@@ -223,7 +223,7 @@ flowchart TD
 
 文件：
 
-- [task_routing.py](/home/chen/workspace/test_coordination_project/coordination/task_routing.py)
+- [task_routing.py](../task_routing.py)
 
 系统不是直接依赖 `task_type` 做细粒度路由，而是通过 route marker 编码更多语义。
 
@@ -331,7 +331,7 @@ flowchart LR
 
 文件：
 
-- [promote_agentic_proposal.py](/home/chen/workspace/test_coordination_project/coordination/promote_agentic_proposal.py)
+- [promote_agentic_proposal.py](../promote_agentic_proposal.py)
 
 作用：
 
@@ -363,7 +363,7 @@ flowchart LR
 
 运行痕迹目录：
 
-- [runtime](/home/chen/workspace/test_coordination_project/coordination/runtime)
+- [runtime](../runtime)
 
 structured worker：
 
@@ -387,7 +387,7 @@ agentic worker：
 
 文件：
 
-- [recover_interrupted_tasks.py](/home/chen/workspace/test_coordination_project/coordination/recover_interrupted_tasks.py)
+- [recover_interrupted_tasks.py](../recover_interrupted_tasks.py)
 
 目标：
 

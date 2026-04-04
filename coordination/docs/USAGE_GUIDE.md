@@ -8,7 +8,9 @@
 - proposal 怎么审查和落地
 - 中途断网怎么恢复
 
-如果你要看底层设计，请读 [ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md)。
+如果你要看底层设计，请读 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+如果你正在准备新项目数据库，请同时参考 [DATABASE_SETUP.md](DATABASE_SETUP.md)。
 
 ## 1. 工具定位
 
@@ -47,7 +49,7 @@
 - Windows 已安装 Gemini CLI
 - WSL 与 Windows 使用同一组数据库环境变量
 
-数据库环境变量默认值见 [config.py](/home/chen/workspace/test_coordination_project/coordination/config.py)。
+数据库环境变量默认值见 [config.py](../config.py)。
 
 最小自检：
 
@@ -71,14 +73,14 @@ gemini --help
 
 最重要的目录是：
 
-- [docs](/home/chen/workspace/test_coordination_project/coordination/docs)
+- [docs](../docs)
   - 文档和 runbook
-- [generated](/home/chen/workspace/test_coordination_project/coordination/generated)
+- [generated](../generated)
   - 结构化产物
   - proposal 产物
-- [runtime](/home/chen/workspace/test_coordination_project/coordination/runtime)
+- [runtime](../runtime)
   - prompt / stdout / stderr 运行痕迹
-- [samples](/home/chen/workspace/test_coordination_project/coordination/samples)
+- [samples](../samples)
   - mock 响应
 
 当前建议的工作规则：
@@ -89,7 +91,148 @@ gemini --help
 
 ## 4. 最常用的启动方式
 
-### 4.1 手动运行一轮主流程
+### 4.1 新项目初始化
+
+当前版本最稳的项目隔离方式是：
+
+- 一个新项目
+- 一份新的工作目录
+- 一个新的 PostgreSQL 数据库
+- 一个新的 `ProjectName`
+
+也就是说，如果你要做 `demo1`，推荐这样准备：
+
+1. 复制当前项目目录到新的工作目录。
+2. 新建一个干净的 PostgreSQL 数据库，例如 `coordination_demo1`。
+3. 在新工作目录里把数据库连接配置指向这个新库。
+4. 用当前项目已有的 schema 初始化方式，把基础表和初始化数据建到新库里。
+5. 后续所有命令统一使用同一个 `ProjectName`，例如 `demo1`。
+
+为什么推荐这样做：
+
+- 当前系统的 task 已经支持按 `project_name` 分组。
+- 但共享文档仍然偏“单项目默认值”设计。
+- 所以“新项目一库”是当前最稳、最省事的独立运行方式。
+
+初始化完成后，推荐先做最小自检：
+
+```bash
+python check_stack_health.py --project-name demo1
+```
+
+然后再启动 worker。
+
+### 4.2 新项目最小模板
+
+如果你准备复制一份当前项目作为下一个新项目实例，建议至少保留下面这些文件和目录。
+
+#### 核心运行文件
+
+- [supervisor.py](../supervisor.py)
+  - supervisor 主入口
+  - 负责任务编排、update 吸收、summary 刷新、reroute
+- [worker.py](../worker.py)
+  - WSL 侧 backend worker
+  - 负责 backend contract / implementation 任务
+- [gemini_worker.py](../gemini_worker.py)
+  - Windows structured frontend worker 主逻辑
+- [gemini_agentic_worker.py](../gemini_agentic_worker.py)
+  - Windows agentic frontend worker 主逻辑
+- [task_routing.py](../task_routing.py)
+  - route marker、structured/agentic lane 判断、follow-up 判断
+- [db.py](../db.py)
+  - PostgreSQL 访问层
+  - task/document/message 的读写入口
+- [config.py](../config.py)
+  - 数据库环境变量和 DSN 配置
+- [requirements.txt](../requirements.txt)
+  - Python 依赖
+
+#### 启动与运维脚本
+
+- [start_gemini_worker.ps1](../start_gemini_worker.ps1)
+  - 单次或轮询启动 structured worker
+- [start_gemini_agentic_worker.ps1](../start_gemini_agentic_worker.ps1)
+  - 单次或轮询启动 agentic worker
+- [run_wsl_stack.sh](../run_wsl_stack.sh)
+  - 一键启动 WSL 侧 supervisor + backend worker
+- [stop_wsl_stack.sh](../stop_wsl_stack.sh)
+  - 一键停止 WSL 侧常驻进程
+- [run_windows_stack.ps1](../run_windows_stack.ps1)
+  - 一键启动 Windows structured + agentic workers
+- [stop_windows_stack.ps1](../stop_windows_stack.ps1)
+  - 一键停止 Windows 侧常驻进程
+- [check_stack_health.py](../check_stack_health.py)
+  - 栈级健康检查
+  - 看 pid、summary、proposal、stale task
+- [recover_interrupted_tasks.py](../recover_interrupted_tasks.py)
+  - 断网、CLI 崩溃、中断后的 `doing -> todo` 恢复脚本
+- [promote_agentic_proposal.py](../promote_agentic_proposal.py)
+  - 把 `generated/agentic/proposals/...` 里的 proposal 落到真实文件
+
+#### 文档与样例
+
+- [README.md](../README.md)
+  - 项目首页
+  - 快速开始和操作速查
+- [docs](../docs)
+  - 使用、架构、运维、FAQ、数据库初始化文档
+- [samples](../samples)
+  - mock 响应与调试样例
+
+#### 必须保留的工作目录
+
+- [generated](../generated)
+  - backend artifact、frontend structured artifact、agentic proposal 的公共产物区
+- [runtime](../runtime)
+  - prompt、stdout、stderr、ops pid/log 的运行痕迹目录
+
+建议做法：
+
+- 保留 `generated/` 和 `runtime/` 目录本身
+- 清掉旧项目留下的具体产物和运行痕迹
+
+#### 可选保留
+
+- [demo_server.py](../demo_server.py)
+  - 如果你还想保留 DB-backed demo server，就保留
+- [demo_frontend.html](../demo_frontend.html)
+  - 旧版单文件 demo 前端
+  - 如果新项目不再需要这个历史 demo，可以不带
+- [frontend](../frontend)
+  - 当前前端多文件实验目录
+  - 如果你下个项目想复用这个目录组织方式，可以保留
+- [seed_simple_fullstack_test.py](../seed_simple_fullstack_test.py)
+  - fullstack 测试任务 seed 脚本
+- [reset_simple_fullstack_test.py](../reset_simple_fullstack_test.py)
+  - fullstack 测试 reset 脚本
+- [check_simple_fullstack_test.py](../check_simple_fullstack_test.py)
+  - fullstack 测试 checker
+- [seed_agentic_frontend_task.py](../seed_agentic_frontend_task.py)
+  - 单独测试 agentic frontend lane 的 seed 脚本
+
+#### 一般不需要带走
+
+- `__pycache__/`
+  - Python 编译缓存
+- `runtime/` 下旧的 task 运行痕迹
+  - 例如旧的 `stdout.txt`、`stderr.txt`、`prompt.txt`
+- `generated/` 下旧项目遗留产物
+  - 例如旧 proposal、旧 demo stub
+
+#### 最小模板总结
+
+如果你只想保留“足够起一个新项目实例”的最小模板，至少带走：
+
+- 核心运行文件
+- 启动与运维脚本
+- `README.md`
+- `docs/`
+- `samples/`
+- 空的 `generated/`
+- 空的 `runtime/`
+
+### 4.3 手动运行一轮主流程
 
 WSL:
 
@@ -103,8 +246,8 @@ Windows structured worker:
 
 ```powershell
 .\start_gemini_worker.ps1 `
-  -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -ProjectName demo1 `
+  -Workspace <workspace-path> `
   -PollSeconds 0
 ```
 
@@ -112,8 +255,8 @@ Windows agentic worker:
 
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
-  -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+  -ProjectName demo1 `
+  -Workspace <workspace-path>
 ```
 
 这适合：
@@ -121,8 +264,9 @@ Windows agentic worker:
 - 单轮演示
 - 手工调试
 - 观察具体某个 task 的行为
+- 刚初始化完一个新项目实例
 
-### 4.2 长时间运行
+### 4.4 长时间运行
 
 如果你想把它当工具常驻运行，更推荐：
 
@@ -142,8 +286,8 @@ Windows structured worker:
 
 ```powershell
 .\start_gemini_worker.ps1 `
-  -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -ProjectName demo1 `
+  -Workspace <workspace-path> `
   -PollSeconds 15
 ```
 
@@ -151,8 +295,8 @@ Windows agentic worker:
 
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
-  -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -ProjectName demo1 `
+  -Workspace <workspace-path> `
   -PollSeconds 15
 ```
 
@@ -164,8 +308,8 @@ Windows agentic worker:
 
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
-  -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+  -ProjectName demo1 `
+  -Workspace <workspace-path>
 ```
 
 特点：
@@ -187,8 +331,8 @@ Windows agentic worker:
 
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
-  -ProjectName voice-assistant `
-  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -ProjectName demo1 `
+  -Workspace <workspace-path> `
   -AllowDirectToolEdits
 ```
 
@@ -234,30 +378,30 @@ python .\promote_agentic_proposal.py .\generated\agentic\proposals\frontend\js\a
 
 恢复脚本是：
 
-- [recover_interrupted_tasks.py](/home/chen/workspace/test_coordination_project/coordination/recover_interrupted_tasks.py)
+- [recover_interrupted_tasks.py](../recover_interrupted_tasks.py)
 
 预览：
 
 ```bash
-python recover_interrupted_tasks.py --project-name voice-assistant --dry-run
+python recover_interrupted_tasks.py --project-name demo1 --dry-run
 ```
 
 恢复所有超过 30 分钟仍在 `doing` 的任务：
 
 ```bash
-python recover_interrupted_tasks.py --project-name voice-assistant --stale-minutes 30
+python recover_interrupted_tasks.py --project-name demo1 --stale-minutes 30
 ```
 
 恢复某个具体任务：
 
 ```bash
-python recover_interrupted_tasks.py --project-name voice-assistant --task-id task-000026
+python recover_interrupted_tasks.py --project-name demo1 --task-id task-000026
 ```
 
 建议自动化时用：
 
 ```bash
-python recover_interrupted_tasks.py --project-name voice-assistant --stale-minutes 30
+python recover_interrupted_tasks.py --project-name demo1 --stale-minutes 30
 ```
 
 ## 8. 标准检查命令
@@ -325,6 +469,6 @@ Get-Content .\runtime\gemini_agentic_worker\task-000030\stderr.txt
 
 ## 10. 进一步阅读
 
-- 演示流程： [DEMO_RUNBOOK.md](/home/chen/workspace/test_coordination_project/coordination/docs/DEMO_RUNBOOK.md)
-- Windows worker 细节： [WINDOWS_GEMINI_WORKER.md](/home/chen/workspace/test_coordination_project/coordination/docs/WINDOWS_GEMINI_WORKER.md)
-- 完整架构： [ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md)
+- 演示流程： [DEMO_RUNBOOK.md](DEMO_RUNBOOK.md)
+- Windows worker 细节： [WINDOWS_GEMINI_WORKER.md](WINDOWS_GEMINI_WORKER.md)
+- 完整架构： [ARCHITECTURE.md](ARCHITECTURE.md)
