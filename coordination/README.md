@@ -1,3 +1,7 @@
+---
+使用codex实现的一个ai协作工具
+---
+
 # Coordination Prototype
 
 一个基于 PostgreSQL 协议面的双 AI 协作工具。
@@ -32,7 +36,7 @@ Windows structured worker:
 ```powershell
 .\start_gemini_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace <workspace-path> `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
   -PollSeconds 0
 ```
 
@@ -41,7 +45,7 @@ Windows agentic worker:
 ```powershell
 .\start_gemini_agentic_worker.ps1 `
   -ProjectName voice-assistant `
-  -Workspace <workspace-path>
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
 ```
 
 ## 操作速查
@@ -61,7 +65,7 @@ Windows:
 ```powershell
 .\run_windows_stack.ps1 `
   -ProjectName voice-assistant `
-  -Workspace <workspace-path> `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
   -RunHealthCheck
 ```
 
@@ -78,8 +82,8 @@ python supervisor.py
 Windows:
 
 ```powershell
-.\start_gemini_worker.ps1 -ProjectName voice-assistant -Workspace <workspace-path> -PollSeconds 0
-.\start_gemini_agentic_worker.ps1 -ProjectName voice-assistant -Workspace <workspace-path>
+.\start_gemini_worker.ps1 -ProjectName voice-assistant -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination -PollSeconds 0
+.\start_gemini_agentic_worker.ps1 -ProjectName voice-assistant -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
 ```
 
 ### 长任务怎么跑
@@ -215,6 +219,6 @@ Windows 启动并立即做本平台健康检查：
 ```powershell
 .\run_windows_stack.ps1 `
   -ProjectName voice-assistant `
-  -Workspace <workspace-path> `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
   -RunHealthCheck
 ```

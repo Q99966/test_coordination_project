@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coordination Demo Console</title>
+  <link rel="stylesheet" href="frontend/css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <div style="font-size:0.75rem; color:var(--accent); font-weight:700; letter-spacing:0.05em; text-transform:uppercase;">Dual AI Coordination</div>
+      <h1>Runtime Demo Console</h1>
+    </div>
+    <div class="controls">
+      <label>Base URL <input id="base-url" value="http://127.0.0.1:8765" /></label>
+      <label>Agent 
+        <select id="agent-id">
+          <option value="codex-backend">codex-backend</option>
+          <option value="gemini-frontend" selected>gemini-frontend</option>
+          <option value="codex-supervisor">codex-supervisor</option>
+        </select>
+      </label>
+      <label>Status 
+        <select id="status-filter">
+          <option value="todo">todo</option>
+          <option value="doing">doing</option>
+          <option value="done">done</option>
+          <option value="blocked">blocked</option>
+          <option value="review">review</option>
+        </select>
+      </label>
+      <label class="checkbox-label"><input type="checkbox" id="auto-poll"> Auto-Poll</label>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Agent Tasks</h2>
+        <button id="refresh-btn">Refresh</button>
+      </div>
+      <div id="task-list" class="scrollable-content"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Runtime State</h2>
+        <div style="display:flex; gap:8px;">
+          <button id="seed-agentic-btn" class="secondary">Seed Agentic</button>
+          <button id="state-btn" class="secondary">Refresh State</button>
+        </div>
+      </div>
+      <div class="scrollable-content">
+        <h3>Server Updates</h3>
+        <div id="update-list" style="margin-bottom:24px;"></div>
+        <h3>Activity Log</h3>
+        <textarea id="activity-log" style="width:100%; height:200px; font-family:ui-monospace, monospace; padding:12px; border:1px solid var(--border); border-radius:6px; background:#f8fafc;" readonly></textarea>
+      </div>
+    </section>
+  </main>
+  
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="frontend/js/app.js"></script>
+</body>
+</html>

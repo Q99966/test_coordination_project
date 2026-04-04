@@ -8,7 +8,6 @@ import time
 
 from db import (
     fetch_all_tasks,
-    fetch_todo_tasks,
     get_agent_by_agent_id,
     get_document,
     get_startup_resume,
@@ -398,9 +397,14 @@ def run_worker() -> None:
         all_tasks = fetch_all_tasks(limit=200, project_name=args.project_name)
         tasks = [
             task
-            for task in fetch_todo_tasks(args.agent_id, limit=args.limit, project_name=args.project_name)
-            if detect_route(task) == FRONTEND_AGENTIC_ROUTE and should_agentic_worker_process(task, all_tasks)
+            for task in all_tasks
+            if task.get("assignee_agent") == args.agent_id
+            and task.get("status") in {"todo", "review"}
+            and detect_route(task) == FRONTEND_AGENTIC_ROUTE
+            and should_agentic_worker_process(task, all_tasks)
         ]
+        tasks.sort(key=lambda task: (task.get("priority") or 999, task.get("created_at")))
+        tasks = tasks[: args.limit]
         print(f"Pending agentic tasks: {len(tasks)}")
 
         for task in tasks:

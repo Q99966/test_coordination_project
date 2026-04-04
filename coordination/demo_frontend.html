@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Coordination Demo Console</title>
+    <style>
+      :root {
+        --bg-top: #f5efe2;
+        --bg-bottom: #d9e7f2;
+        --panel: rgba(255, 252, 246, 0.88);
+        --panel-strong: rgba(255, 255, 255, 0.98);
+        --ink: #182430;
+        --muted: #59697a;
+        --accent: #b44c2f;
+        --accent-soft: #f1c6a5;
+        --line: rgba(24, 36, 48, 0.14);
+        --success: #1f7a45;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top left, rgba(255, 255, 255, 0.65), transparent 32%),
+          linear-gradient(145deg, var(--bg-top), var(--bg-bottom));
+      }
+
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 20px 48px;
+      }
+
+      .hero {
+        display: grid;
+        gap: 18px;
+        margin-bottom: 24px;
+      }
+
+      .kicker {
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        font-size: 12px;
+        color: var(--accent);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 4vw, 4rem);
+        line-height: 0.94;
+      }
+
+      .hero p {
+        margin: 0;
+        max-width: 720px;
+        font-size: 1.05rem;
+        color: var(--muted);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 20px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 20px;
+        box-shadow: 0 18px 46px rgba(33, 50, 66, 0.08);
+        backdrop-filter: blur(10px);
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      label {
+        display: grid;
+        gap: 8px;
+        font-size: 0.84rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+      }
+
+      input,
+      select,
+      textarea {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        background: var(--panel-strong);
+        color: var(--ink);
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        background: var(--ink);
+        color: white;
+        cursor: pointer;
+        transition: transform 140ms ease, opacity 140ms ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+      }
+
+      button.secondary {
+        background: #d7dde5;
+        color: var(--ink);
+      }
+
+      .task-list {
+        display: grid;
+        gap: 14px;
+      }
+
+      .task-card {
+        border: 1px solid var(--line);
+        background: var(--panel-strong);
+        border-radius: 18px;
+        padding: 16px;
+        display: grid;
+        gap: 10px;
+      }
+
+      .task-meta,
+      .artifact-list,
+      .update-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .task-top,
+      .task-actions,
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .task-actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        font-size: 0.86rem;
+      }
+
+      .status {
+        font-family: "IBM Plex Mono", "Menlo", monospace;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      .empty {
+        padding: 18px;
+        border: 1px dashed var(--line);
+        border-radius: 18px;
+        color: var(--muted);
+      }
+
+      .artifact {
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        padding: 12px 14px;
+        background: rgba(255, 255, 255, 0.6);
+        font-family: "IBM Plex Mono", "Menlo", monospace;
+        font-size: 0.88rem;
+      }
+
+      .log {
+        min-height: 170px;
+        width: 100%;
+        resize: vertical;
+        font-family: "IBM Plex Mono", "Menlo", monospace;
+        font-size: 0.9rem;
+      }
+
+      .ok {
+        color: var(--success);
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+
+        .controls {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div class="kicker">Dual AI Coordination</div>
+        <h1>Runtime Demo Console</h1>
+        <p>
+          This page drives the mock backend using the same polling and task-update contract produced by
+          the coordination workflow. Pick an agent, poll its tasks, then submit completion or blocker
+          updates and inspect the shared runtime state.
+        </p>
+      </section>
+
+      <section class="layout">
+        <div class="panel">
+          <div class="controls">
+            <label>
+              Base URL
+              <input id="base-url" value="http://127.0.0.1:8765" />
+            </label>
+            <label>
+              Agent
+              <select id="agent-id">
+                <option value="codex-backend">codex-backend</option>
+                <option value="gemini-frontend">gemini-frontend</option>
+                <option value="codex-supervisor">codex-supervisor</option>
+              </select>
+            </label>
+            <label>
+              Status Filter
+              <select id="status-filter">
+                <option value="todo">todo</option>
+                <option value="doing">doing</option>
+                <option value="done">done</option>
+                <option value="blocked">blocked</option>
+                <option value="review">review</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="panel-head">
+            <h2>Agent Tasks</h2>
+            <button id="refresh-btn">Refresh</button>
+          </div>
+          <div id="task-list" class="task-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Runtime State</h2>
+            <div class="task-actions">
+              <button id="seed-agentic-btn" class="secondary">Seed Agentic Task</button>
+              <button id="state-btn" class="secondary">Refresh State</button>
+            </div>
+          </div>
+
+          <div class="artifact-list">
+            <div class="artifact">generated/backend_api.py <span class="ok">present</span></div>
+            <div class="artifact">generated/frontend_client.ts <span class="ok">present</span></div>
+          </div>
+
+          <h3>Server Updates</h3>
+          <div id="update-list" class="update-list"></div>
+
+          <h3>Activity Log</h3>
+          <textarea id="activity-log" class="log" readonly></textarea>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const baseUrlInput = document.getElementById("base-url");
+      const agentIdSelect = document.getElementById("agent-id");
+      const statusFilterSelect = document.getElementById("status-filter");
+      const refreshButton = document.getElementById("refresh-btn");
+      const stateButton = document.getElementById("state-btn");
+      const seedAgenticButton = document.getElementById("seed-agentic-btn");
+      const taskList = document.getElementById("task-list");
+      const updateList = document.getElementById("update-list");
+      const activityLog = document.getElementById("activity-log");
+
+      function log(message) {
+        const timestamp = new Date().toLocaleTimeString();
+        activityLog.value = `[${timestamp}] ${message}\n` + activityLog.value;
+      }
+
+      function renderTasks(tasks) {
+        taskList.innerHTML = "";
+        if (!tasks.length) {
+          taskList.innerHTML = '<div class="empty">No tasks match the selected agent and status.</div>';
+          return;
+        }
+
+        for (const task of tasks) {
+          const card = document.createElement("article");
+          card.className = "task-card";
+          card.innerHTML = `
+            <div class="task-top">
+              <strong>${task.title}</strong>
+              <span class="pill">${task.task_type}</span>
+            </div>
+            <div class="task-meta">
+              <div class="status">task_id=${task.task_id}</div>
+              <div>${task.description}</div>
+              <div class="status">priority=${task.priority} | execution_mode=${task.execution_mode ?? "n/a"} | related_document_id=${task.related_document_id ?? "n/a"} | status=${task.status}</div>
+            </div>
+            <div class="task-actions">
+              <button data-task="${task.task_id}" data-status="done">Submit done</button>
+              <button data-task="${task.task_id}" data-status="blocked" class="secondary">Submit blocked</button>
+            </div>
+          `;
+
+          card.querySelectorAll("button").forEach((button) => {
+            button.addEventListener("click", async () => {
+              const summary =
+                prompt("Update summary", button.dataset.status === "done" ? "Completed via demo console." : "Blocked via demo console.") ||
+                "";
+              if (!summary) {
+                log(`Skipped update for ${task.task_id}: empty summary.`);
+                return;
+              }
+
+              await submitTaskUpdate(task, button.dataset.status, summary);
+            });
+          });
+
+          taskList.appendChild(card);
+        }
+      }
+
+      function renderState(state) {
+        updateList.innerHTML = "";
+        const updates = state.updates ?? [];
+        if (!updates.length) {
+          updateList.innerHTML = '<div class="empty">No task updates have been submitted yet.</div>';
+          return;
+        }
+
+        for (const update of updates.slice().reverse()) {
+          const item = document.createElement("div");
+          item.className = "artifact";
+          item.textContent = `${update.message_id} | ${update.task_id} | ${update.source_agent_id} -> ${update.status}`;
+          updateList.appendChild(item);
+        }
+      }
+
+      async function fetchTasks() {
+        const baseUrl = baseUrlInput.value.trim();
+        const agentId = agentIdSelect.value;
+        const status = statusFilterSelect.value;
+        const response = await fetch(`${baseUrl}/api/agents/${agentId}/tasks?status=${status}&limit=10`);
+        if (!response.ok) {
+          throw new Error(`Task polling failed with status ${response.status}`);
+        }
+        const tasks = await response.json();
+        renderTasks(tasks);
+        log(`Polled ${tasks.length} task(s) for ${agentId} with status=${status}.`);
+      }
+
+      async function fetchState() {
+        const response = await fetch(`${baseUrlInput.value.trim()}/api/demo/state`);
+        if (!response.ok) {
+          throw new Error(`State refresh failed with status ${response.status}`);
+        }
+        const state = await response.json();
+        renderState(state);
+      }
+
+      async function submitTaskUpdate(task, status, summary) {
+        const payload = {
+          source_agent_id: agentIdSelect.value,
+          status,
+          summary,
+          related_document_id: task.related_document_id,
+        };
+        const response = await fetch(`${baseUrlInput.value.trim()}/api/tasks/${task.task_id}/updates`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) {
+          throw new Error(`Task update failed with status ${response.status}`);
+        }
+        const data = await response.json();
+        log(`Submitted ${status} update for ${task.task_id}; message_id=${data.message_id}.`);
+        await Promise.all([fetchTasks(), fetchState()]);
+      }
+
+      async function seedAgenticTask() {
+        const response = await fetch(`${baseUrlInput.value.trim()}/api/demo/seed-agentic-task`, {
+          method: "POST",
+        });
+        if (!response.ok) {
+          throw new Error(`Agentic task seed failed with status ${response.status}`);
+        }
+        const data = await response.json();
+        log(`Seeded agentic demo task ${data.task.task_id} (${data.task.task_type}).`);
+        agentIdSelect.value = "gemini-frontend";
+        statusFilterSelect.value = "todo";
+        await Promise.all([fetchTasks(), fetchState()]);
+      }
+
+      async function refreshAll() {
+        try {
+          await Promise.all([fetchTasks(), fetchState()]);
+        } catch (error) {
+          log(error.message);
+        }
+      }
+
+      refreshButton.addEventListener("click", refreshAll);
+      stateButton.addEventListener("click", async () => {
+        try {
+          await fetchState();
+          log("Refreshed server state.");
+        } catch (error) {
+          log(error.message);
+        }
+      });
+      seedAgenticButton.addEventListener("click", async () => {
+        try {
+          await seedAgenticTask();
+        } catch (error) {
+          log(error.message);
+        }
+      });
+
+      agentIdSelect.addEventListener("change", refreshAll);
+      statusFilterSelect.addEventListener("change", refreshAll);
+
+      refreshAll();
+    </script>
+  </body>
+</html>
