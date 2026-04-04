@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 import re
 import sys
 import uuid
@@ -16,10 +17,22 @@ from db import (
     mark_task_done,
     update_document_with_lock,
 )
+from task_routing import (
+    BACKEND_CONTRACT_ROUTE,
+    BACKEND_IMPLEMENTATION_ROUTE,
+    FRONTEND_STRUCTURED_CONTRACT_ROUTE,
+    FRONTEND_STRUCTURED_IMPLEMENTATION_ROUTE,
+    detect_route,
+)
 
 API_CONTRACT_DOCUMENT_ID = "api-contract"
 BACKEND_IMPLEMENTATION_DOCUMENT_ID = "backend-implementation-plan"
 FRONTEND_IMPLEMENTATION_DOCUMENT_ID = "frontend-implementation-plan"
+PRIMARY_PROJECT_NAME = "voice-assistant"
+GENERATED_DIR = Path(__file__).resolve().parent / "generated"
+BACKEND_CODE_ARTIFACT_PATH = GENERATED_DIR / "backend_api.py"
+NOTES_BACKEND_CODE_ARTIFACT_PATH = GENERATED_DIR / "notes_backend.py"
+FRONTEND_CODE_ARTIFACT_PATH = GENERATED_DIR / "frontend_client.ts"
 
 
 def generate_message_id() -> str:
@@ -29,6 +42,10 @@ def generate_message_id() -> str:
 
 
 def is_api_contract_task(task: dict) -> bool:
+    route = detect_route(task)
+    if route in {BACKEND_CONTRACT_ROUTE, FRONTEND_STRUCTURED_CONTRACT_ROUTE}:
+        return True
+
     related_document_id = (task.get("related_document_id") or "").strip().lower()
     searchable_text = " ".join(
         [
@@ -59,6 +76,10 @@ def is_api_contract_task(task: dict) -> bool:
 
 
 def is_backend_implementation_task(task: dict) -> bool:
+    route = detect_route(task)
+    if route == BACKEND_IMPLEMENTATION_ROUTE:
+        return True
+
     searchable_text = " ".join(
         [
             task.get("title") or "",
@@ -70,6 +91,10 @@ def is_backend_implementation_task(task: dict) -> bool:
 
 
 def is_frontend_implementation_task(task: dict) -> bool:
+    route = detect_route(task)
+    if route == FRONTEND_STRUCTURED_IMPLEMENTATION_ROUTE:
+        return True
+
     searchable_text = " ".join(
         [
             task.get("title") or "",
@@ -78,6 +103,17 @@ def is_frontend_implementation_task(task: dict) -> bool:
         ]
     ).lower()
     return "frontend client from shared api contract" in searchable_text
+
+
+def is_notes_app_task(task: dict) -> bool:
+    searchable_text = " ".join(
+        [
+            task.get("title") or "",
+            task.get("description") or "",
+            task.get("related_document_id") or "",
+        ]
+    ).lower()
+    return "notes app" in searchable_text or "/api/notes" in searchable_text
 
 
 def extract_contract_block(content: str, block_name: str) -> str:
@@ -135,6 +171,26 @@ def build_backend_contract_block(task: dict) -> str:
     task_id = task["task_id"]
     title = task["title"]
     description = task.get("description") or ""
+    if is_notes_app_task(task):
+        return "\n".join(
+            [
+                "Updated by: codex-backend",
+                f"Source task: {task_id} | {title}",
+                "",
+                "### Scope",
+                f"- {description}",
+                "- Backend owns the notes list and create-note endpoints for the prototype.",
+                "",
+                "### Proposed Endpoints",
+                "- `GET /api/notes` returns the current notes in reverse chronological order.",
+                "- `POST /api/notes` creates a note from `{title, content}` and returns the stored note.",
+                "",
+                "### Response / Payload Notes",
+                "- Each note should include `id`, `title`, `content`, and `created_at`.",
+                "- Empty `title` or `content` should be rejected with a clear validation error.",
+                "- In-memory storage is acceptable for this controlled prototype task.",
+            ]
+        )
     return "\n".join(
         [
             f"Updated by: codex-backend",
@@ -160,6 +216,26 @@ def build_frontend_contract_block(task: dict) -> str:
     task_id = task["task_id"]
     title = task["title"]
     description = task.get("description") or ""
+    if is_notes_app_task(task):
+        return "\n".join(
+            [
+                "Updated by: gemini-frontend",
+                f"Source task: {task_id} | {title}",
+                "",
+                "### Client Expectations",
+                f"- {description}",
+                "- Frontend needs a stable note shape so the list and form flows can stay simple.",
+                "",
+                "### Required Fields",
+                "- `GET /api/notes` should return an array of notes with `id`, `title`, `content`, and `created_at`.",
+                "- `POST /api/notes` should accept `{title, content}` and return the created note using the same shape.",
+                "- Validation errors should include a human-readable `message` field for UI feedback.",
+                "",
+                "### Review Notes",
+                "- Extra note fields are acceptable, but the required fields above should remain stable.",
+                "- The initial UI only depends on list and create flows; delete/update can stay out of scope.",
+            ]
+        )
     return "\n".join(
         [
             f"Updated by: gemini-frontend",
@@ -205,9 +281,230 @@ def update_shared_api_contract(agent_id: str, task: dict) -> str:
     return API_CONTRACT_DOCUMENT_ID
 
 
-def build_backend_implementation_document(task: dict, api_contract: dict) -> str:
+def write_generated_artifact(path: Path, content: str) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return str(path.relative_to(Path(__file__).resolve().parent))
+
+
+def backend_code_artifact_path_for_task(task: dict) -> Path:
+    if is_notes_app_task(task):
+        return NOTES_BACKEND_CODE_ARTIFACT_PATH
+    return BACKEND_CODE_ARTIFACT_PATH
+
+
+def build_notes_backend_code_artifact(task: dict, api_contract: dict) -> str:
+    version = api_contract.get("version")
+    return "\n".join(
+        [
+            '"""Generated in-memory notes backend artifact from the shared api-contract."""',
+            "",
+            "from __future__ import annotations",
+            "",
+            "from datetime import datetime, timezone",
+            "from typing import Any",
+            "import uuid",
+            "",
+            f'API_CONTRACT_VERSION = "{version}"',
+            f'SOURCE_TASK_ID = "{task["task_id"]}"',
+            'NOTES_STORAGE_KIND = "memory"',
+            "",
+            "NOTES: list[dict[str, Any]] = []",
+            "",
+            "def utc_now() -> str:",
+            "    return datetime.now(timezone.utc).isoformat()",
+            "",
+            "def list_notes() -> list[dict[str, Any]]:",
+            "    return list(reversed(NOTES))",
+            "",
+            "def validate_note_payload(payload: dict[str, Any]) -> None:",
+            "    title = str(payload.get(\"title\", \"\")).strip()",
+            "    content = str(payload.get(\"content\", \"\")).strip()",
+            "    if not title or not content:",
+            "        raise ValueError(\"Both `title` and `content` are required.\")",
+            "",
+            "def create_note(payload: dict[str, Any]) -> dict[str, Any]:",
+            "    validate_note_payload(payload)",
+            "    note = {",
+            '        "id": uuid.uuid4().hex[:8],',
+            '        "title": str(payload["title"]).strip(),',
+            '        "content": str(payload["content"]).strip(),',
+            '        "created_at": utc_now(),',
+            "    }",
+            "    NOTES.append(note)",
+            "    return note",
+            "",
+            "def build_list_response() -> list[dict[str, Any]]:",
+            "    return list_notes()",
+            "",
+            "def build_create_response(payload: dict[str, Any]) -> dict[str, Any]:",
+            "    return create_note(payload)",
+            "",
+            "if __name__ == \"__main__\":",
+            "    sample = build_create_response({\"title\": \"Sample\", \"content\": \"Generated note.\"})",
+            "    print(sample)",
+            "    print(build_list_response())",
+        ]
+    )
+
+
+def build_backend_code_artifact(task: dict, api_contract: dict) -> str:
+    if is_notes_app_task(task):
+        return build_notes_backend_code_artifact(task, api_contract)
+    version = api_contract.get("version")
+    return "\n".join(
+        [
+            '"""Generated backend API stub from the shared api-contract."""',
+            "",
+            "from __future__ import annotations",
+            "",
+            "from typing import Any",
+            "from urllib.parse import urlencode",
+            "",
+            f'API_CONTRACT_VERSION = "{version}"',
+            f'SOURCE_TASK_ID = "{task["task_id"]}"',
+            "",
+            "TASK_POLLING_ROUTE = \"/api/agents/{agent_id}/tasks\"",
+            "TASK_UPDATE_ROUTE = \"/api/tasks/{task_id}/updates\"",
+            "",
+            "def build_task_polling_path(agent_id: str, status: str = \"todo\", limit: int = 10) -> str:",
+            "    params = urlencode({\"status\": status, \"limit\": limit})",
+            "    return TASK_POLLING_ROUTE.format(agent_id=agent_id) + f\"?{params}\"",
+            "",
+            "def build_task_update_payload(",
+            "    *,",
+            "    source_agent_id: str,",
+            "    status: str,",
+            "    summary: str,",
+            "    related_document_id: str | None = None,",
+            ") -> dict[str, Any]:",
+            "    payload: dict[str, Any] = {",
+            '        "source_agent_id": source_agent_id,',
+            '        "status": status,',
+            '        "summary": summary,',
+            "    }",
+            "    if related_document_id:",
+            '        payload["related_document_id"] = related_document_id',
+            "    return payload",
+            "",
+            "def build_task_update_response(message_id: str) -> dict[str, Any]:",
+            '    return {"message_id": message_id, "accepted": True}',
+            "",
+            "if __name__ == \"__main__\":",
+            "    print(build_task_polling_path(agent_id=\"codex-backend\"))",
+            "    print(build_task_update_payload(",
+            "        source_agent_id=\"codex-backend\",",
+            "        status=\"done\",",
+            "        summary=\"task completed\",",
+            "        related_document_id=\"api-contract\",",
+            "    ))",
+            "    print(build_task_update_response(message_id=\"msg-sample\"))",
+        ]
+    )
+
+
+def build_frontend_code_artifact(task: dict, api_contract: dict) -> str:
+    version = api_contract.get("version")
+    return "\n".join(
+        [
+            "// Generated frontend client stub from the shared api-contract.",
+            "",
+            f'export const API_CONTRACT_VERSION = "{version}";',
+            f'export const SOURCE_TASK_ID = "{task["task_id"]}";',
+            "",
+            "export type TaskStatus = \"todo\" | \"doing\" | \"done\" | \"blocked\" | \"review\";",
+            "",
+            "export interface TaskItem {",
+            "  task_id: string;",
+            "  title: string;",
+            "  description: string;",
+            "  priority: number;",
+            "  task_type: string;",
+            "  related_document_id?: string;",
+            "}",
+            "",
+            "export interface TaskUpdatePayload {",
+            "  source_agent_id: string;",
+            "  status: TaskStatus;",
+            "  summary: string;",
+            "  related_document_id?: string;",
+            "}",
+            "",
+            "export interface TaskUpdateResponse {",
+            "  message_id: string;",
+            "  accepted: boolean;",
+            "}",
+            "",
+            "export async function fetchTasks(",
+            "  baseUrl: string,",
+            "  agentId: string,",
+            "  status: TaskStatus = \"todo\",",
+            "  limit = 10,",
+            "): Promise<TaskItem[]> {",
+            "  const params = new URLSearchParams({ status, limit: String(limit) });",
+            "  const response = await fetch(`${baseUrl}/api/agents/${agentId}/tasks?${params.toString()}`);",
+            "  if (!response.ok) {",
+            "    throw new Error(`Task polling failed: ${response.status}`);",
+            "  }",
+            "  return (await response.json()) as TaskItem[];",
+            "}",
+            "",
+            "export async function submitTaskUpdate(",
+            "  baseUrl: string,",
+            "  taskId: string,",
+            "  payload: TaskUpdatePayload,",
+            "): Promise<TaskUpdateResponse> {",
+            "  const response = await fetch(`${baseUrl}/api/tasks/${taskId}/updates`, {",
+            "    method: \"POST\",",
+            "    headers: { \"Content-Type\": \"application/json\" },",
+            "    body: JSON.stringify(payload),",
+            "  });",
+            "  if (!response.ok) {",
+            "    throw new Error(`Task update failed: ${response.status}`);",
+            "  }",
+            "  return (await response.json()) as TaskUpdateResponse;",
+            "}",
+        ]
+    )
+
+
+def build_backend_implementation_document(task: dict, api_contract: dict, artifact_relative_path: str) -> str:
     version = api_contract.get("version")
     backend_block = extract_contract_block(api_contract.get("content") or "", "backend")
+    if is_notes_app_task(task):
+        return "\n".join(
+            [
+                "# Backend Implementation Plan",
+                "",
+                f"Source task: {task['task_id']} | {task['title']}",
+                f"Based on api-contract version: {version}",
+                "",
+                "## Implementation Scope",
+                "",
+                "- Build an in-memory notes backend for `GET /api/notes` and `POST /api/notes`.",
+                "- Keep the implementation minimal and aligned with the notes contract.",
+                "",
+                "## Contract Snapshot",
+                "",
+                backend_block,
+                "",
+                "## Generated Artifact",
+                "",
+                f"- `{artifact_relative_path}`",
+                "",
+                "## Backend Delivery Checklist",
+                "",
+                "- Store notes in memory only for this prototype flow.",
+                "- Return note objects with `id`, `title`, `content`, and `created_at`.",
+                "- Reject empty title/content with a clear validation error.",
+                "- Keep list/create behavior deterministic so the frontend proposal can target stable responses.",
+                "",
+                "## Validation Notes",
+                "",
+                "- Confirm list responses are returned newest-first or document the chosen ordering clearly.",
+                "- Confirm create responses return the stored note shape instead of a transport-only acknowledgement.",
+            ]
+        )
     return "\n".join(
         [
             "# Backend Implementation Plan",
@@ -223,6 +520,10 @@ def build_backend_implementation_document(task: dict, api_contract: dict) -> str
             "## Contract Snapshot",
             "",
             backend_block,
+            "",
+            "## Generated Artifact",
+            "",
+            f"- `{artifact_relative_path}`",
             "",
             "## Backend Delivery Checklist",
             "",
@@ -257,6 +558,10 @@ def build_frontend_implementation_document(task: dict, api_contract: dict) -> st
             "## Contract Snapshot",
             "",
             frontend_block,
+            "",
+            "## Generated Artifact",
+            "",
+            f"- `generated/{FRONTEND_CODE_ARTIFACT_PATH.name}`",
             "",
             "## Frontend Delivery Checklist",
             "",
@@ -327,16 +632,25 @@ def handle_implementation_task(agent_id: str, task: dict) -> tuple[str, str, str
         return reply_title, reply_content, API_CONTRACT_DOCUMENT_ID, "blocked"
 
     if is_backend_implementation_task(task):
+        backend_artifact_path = backend_code_artifact_path_for_task(task)
+        artifact_path = write_generated_artifact(
+            backend_artifact_path,
+            build_backend_code_artifact(task, api_contract),
+        )
         related_document_id = write_document(
             document_id=BACKEND_IMPLEMENTATION_DOCUMENT_ID,
             title="Backend Implementation Plan",
             document_type="spec",
-            content=build_backend_implementation_document(task, api_contract),
+            content=build_backend_implementation_document(task, api_contract, artifact_path),
             source_agent_id=agent_id,
             project_name=task.get("project_name") or "voice-assistant",
         )
         contribution = "backend implementation plan"
     else:
+        artifact_path = write_generated_artifact(
+            FRONTEND_CODE_ARTIFACT_PATH,
+            build_frontend_code_artifact(task, api_contract),
+        )
         related_document_id = write_document(
             document_id=FRONTEND_IMPLEMENTATION_DOCUMENT_ID,
             title="Frontend Implementation Plan",
@@ -355,6 +669,7 @@ def handle_implementation_task(agent_id: str, task: dict) -> tuple[str, str, str
         f"Description: {description}\n\n"
         f"Shared dependency used: {API_CONTRACT_DOCUMENT_ID}\n"
         f"Implementation artifact updated: {related_document_id}\n"
+        f"Code artifact generated: {artifact_path}\n"
         f"Contribution: {contribution}\n"
         "Status: done\n"
         "Next step: supervisor review implementation artifacts and decide follow-up work."
@@ -412,7 +727,7 @@ def run_worker(agent_id: str) -> None:
         print(resume["content"])
         print("----------------------\n")
 
-    tasks = fetch_todo_tasks(agent_id, limit=10)
+    tasks = fetch_todo_tasks(agent_id, limit=10, project_name=PRIMARY_PROJECT_NAME)
     print(f"Pending tasks: {len(tasks)}")
 
     for task in tasks:

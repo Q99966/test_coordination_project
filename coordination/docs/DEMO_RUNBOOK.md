@@ -280,6 +280,128 @@ python supervisor.py
 
 Then inspect `project-sync-summary` for the `## Agentic Proposals` section.
 
+## Flow H: Controlled Simple Fullstack Test
+
+This is the recommended larger end-to-end test for the current prototype. It seeds a notes-app contract flow first, then backend implementation, then three agentic frontend proposal tasks constrained to specific target files.
+
+Seed the tasks from WSL:
+
+```bash
+python seed_simple_fullstack_test.py
+```
+
+Expected task set:
+
+- `Draft notes app backend API contract`
+- `Review notes app API contract from frontend perspective`
+- `Implement simple notes API backend`
+- `Propose notes app HTML file only`
+- `Propose notes app CSS file only`
+- `Propose notes app JS file only`
+
+Then run the workflow in this order:
+
+WSL:
+
+```bash
+python supervisor.py
+python worker.py codex-backend
+python supervisor.py
+```
+
+Windows structured worker:
+
+```powershell
+.\start_gemini_worker.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -PollSeconds 0
+```
+
+Windows agentic worker, default proposal-only mode:
+
+```powershell
+.\start_gemini_agentic_worker.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+```
+
+Refresh summary from WSL:
+
+```bash
+python supervisor.py
+```
+
+Review generated proposals under `generated/agentic/proposals/`, then promote selected ones:
+
+```powershell
+python .\promote_agentic_proposal.py .\generated\agentic\proposals\frontend\index.html --dry-run
+python .\promote_agentic_proposal.py .\generated\agentic\proposals\frontend\index.html
+```
+
+Success criteria:
+
+- structured lane handles backend contract, frontend contract review, and backend implementation in the right order
+- agentic lane produces proposal artifacts instead of overwriting real files by default
+- HTML/CSS/JS proposal tasks target `frontend/index.html`, `frontend/styles/app.css`, and `frontend/js/app.js`
+- `project-sync-summary` shows frontend lanes and `## Agentic Proposals`
+- promoted proposal files land in the intended real repo paths
+
+To rerun this controlled fullstack test without manually resetting tasks, use:
+
+WSL or PowerShell:
+
+```bash
+python reset_simple_fullstack_test.py --dry-run
+python reset_simple_fullstack_test.py
+```
+
+Reset modes:
+
+- default `full`: resets backend + structured tasks to `todo`, keeps agentic source tasks `blocked` only when a follow-up already exists, resets agentic follow-up tasks to `todo`, and clears proposal artifacts
+- `--mode agentic`: reruns only the agentic follow-up proposal stage
+
+To check the current state of the controlled fullstack test:
+
+```bash
+python check_simple_fullstack_test.py
+```
+
+If you have already promoted the expected frontend files and want the checker to require them:
+
+```bash
+python check_simple_fullstack_test.py --require-promoted-files
+```
+
+## Recovering After Interrupted Runs
+
+If a worker loses network or is interrupted mid-run, the most common failure mode is that a task is left in `doing`.
+
+To preview stale interrupted tasks and their runtime traces:
+
+```bash
+python recover_interrupted_tasks.py --project-name voice-assistant --dry-run
+```
+
+To recover all stale interrupted tasks older than the default threshold:
+
+```bash
+python recover_interrupted_tasks.py --project-name voice-assistant
+```
+
+To recover a specific task immediately:
+
+```bash
+python recover_interrupted_tasks.py --project-name voice-assistant --task-id task-000026 --dry-run
+python recover_interrupted_tasks.py --project-name voice-assistant --task-id task-000026
+```
+
+Useful options:
+
+- `--agent-id gemini-frontend`: only recover one worker lane
+- `--stale-minutes 30`: require a longer idle window before recovery
+- `--reset-status blocked`: mark the interrupted task blocked instead of sending it back to `todo`
+
 ## Flow G: Supervisor Auto-Reroute In Main Project
 
 For the primary `voice-assistant` project, supervisor now contains a narrow reroute rule:

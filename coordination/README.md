@@ -16,6 +16,10 @@ This repository is a dual-AI coordination prototype built around a shared Postgr
 - [start_gemini_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_worker.ps1): structured worker launcher
 - [start_gemini_agentic_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_agentic_worker.ps1): agentic worker launcher
 - [seed_agentic_frontend_task.py](/home/chen/workspace/test_coordination_project/coordination/seed_agentic_frontend_task.py): seed a primary-project agentic frontend task
+- [seed_simple_fullstack_test.py](/home/chen/workspace/test_coordination_project/coordination/seed_simple_fullstack_test.py): seed a controlled simple fullstack workflow test
+- [reset_simple_fullstack_test.py](/home/chen/workspace/test_coordination_project/coordination/reset_simple_fullstack_test.py): reset the controlled simple fullstack workflow test for reruns
+- [check_simple_fullstack_test.py](/home/chen/workspace/test_coordination_project/coordination/check_simple_fullstack_test.py): check the controlled simple fullstack workflow test status
+- [recover_interrupted_tasks.py](/home/chen/workspace/test_coordination_project/coordination/recover_interrupted_tasks.py): recover tasks stuck in `doing` after interrupted worker runs
 - [promote_agentic_proposal.py](/home/chen/workspace/test_coordination_project/coordination/promote_agentic_proposal.py): promote a proposal artifact from `generated/agentic/proposals/` into a real repo path
 - [requirements.txt](/home/chen/workspace/test_coordination_project/coordination/requirements.txt): Windows Python dependency baseline
 
