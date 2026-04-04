@@ -47,6 +47,38 @@
                shared workspace / artifacts
 ```
 
+如果你的 Markdown 查看器支持 Mermaid，可以直接看下面这张图：
+
+```mermaid
+flowchart TD
+    DB[(PostgreSQL)]
+    WS[(Shared Workspace)]
+
+    SUP[codex-supervisor]
+    BE[codex-backend]
+    FS[gemini-frontend structured]
+    FA[gemini-frontend agentic]
+
+    DB --> SUP
+    DB --> BE
+    DB --> FS
+    DB --> FA
+
+    SUP --> DB
+    BE --> DB
+    FS --> DB
+    FA --> DB
+
+    BE --> WS
+    FS --> WS
+    FA --> WS
+    WS --> BE
+    WS --> FS
+    WS --> FA
+
+    SUP -->|seed / reroute / summary| DB
+```
+
 ## 3. 两个共享面
 
 系统不是靠“模型互相直接调用”协作，而是通过两个共享面协作。
@@ -285,6 +317,16 @@ agentic task
 
 这是当前最重要的安全边界。
 
+对应流程图如下：
+
+```mermaid
+flowchart LR
+    T[Agentic task] --> P[Proposal artifact]
+    P --> R[Human review]
+    R --> M[promote_agentic_proposal.py]
+    M --> F[Real repo files]
+```
+
 ## 10. proposal promote 机制
 
 文件：
@@ -381,6 +423,30 @@ agentic worker：
 
 11. proposal 审查
 12. proposal promote
+
+Mermaid 版本：
+
+```mermaid
+flowchart TD
+    A[Seed task] --> B[Worker picks task]
+    B --> C[Mark doing]
+    C --> D[Execute]
+    D --> E[Write task_update]
+    E --> F[Write documents or artifacts]
+    F --> G[Mark done or blocked]
+    G --> H[Supervisor consumes update]
+    H --> I[Refresh project-sync-summary]
+    I --> J{Need reroute?}
+    J -- Yes --> K[Create follow-up task]
+    J -- No --> L[Stop]
+    K --> B
+
+    F --> P{Agentic proposal?}
+    P -- Yes --> Q[Proposal review]
+    Q --> R[Proposal promote]
+    R --> S[Real repo files]
+    P -- No --> G
+```
 
 ## 15. 自动化建议
 

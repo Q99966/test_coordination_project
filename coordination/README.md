@@ -81,6 +81,8 @@ Windows agentic worker:
 
 - [docs/USAGE_GUIDE.md](/home/chen/workspace/test_coordination_project/coordination/docs/USAGE_GUIDE.md): 面向使用者的完整手册
 - [docs/ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md): 面向维护者的完整架构说明
+- [docs/OPERATIONS.md](/home/chen/workspace/test_coordination_project/coordination/docs/OPERATIONS.md): 常驻运行、恢复与排障
+- [docs/FAQ.md](/home/chen/workspace/test_coordination_project/coordination/docs/FAQ.md): 常见问题与踩坑排查
 - [docs/DEMO_RUNBOOK.md](/home/chen/workspace/test_coordination_project/coordination/docs/DEMO_RUNBOOK.md): 演示与验证流程
 - [docs/WINDOWS_GEMINI_WORKER.md](/home/chen/workspace/test_coordination_project/coordination/docs/WINDOWS_GEMINI_WORKER.md): Windows worker 细节
 
