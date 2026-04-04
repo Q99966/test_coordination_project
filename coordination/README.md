@@ -71,6 +71,11 @@ Windows agentic worker:
 
 - [start_gemini_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_worker.ps1): structured worker launcher
 - [start_gemini_agentic_worker.ps1](/home/chen/workspace/test_coordination_project/coordination/start_gemini_agentic_worker.ps1): agentic worker launcher
+- [run_wsl_stack.sh](/home/chen/workspace/test_coordination_project/coordination/run_wsl_stack.sh): 一键启动 WSL supervisor + backend worker
+- [stop_wsl_stack.sh](/home/chen/workspace/test_coordination_project/coordination/stop_wsl_stack.sh): 一键停止 WSL stack
+- [run_windows_stack.ps1](/home/chen/workspace/test_coordination_project/coordination/run_windows_stack.ps1): 一键启动 Windows structured + agentic workers
+- [stop_windows_stack.ps1](/home/chen/workspace/test_coordination_project/coordination/stop_windows_stack.ps1): 一键停止 Windows stack
+- [check_stack_health.py](/home/chen/workspace/test_coordination_project/coordination/check_stack_health.py): stack 健康检查
 - [seed_simple_fullstack_test.py](/home/chen/workspace/test_coordination_project/coordination/seed_simple_fullstack_test.py): fullstack test v2 seed
 - [reset_simple_fullstack_test.py](/home/chen/workspace/test_coordination_project/coordination/reset_simple_fullstack_test.py): fullstack test reset
 - [check_simple_fullstack_test.py](/home/chen/workspace/test_coordination_project/coordination/check_simple_fullstack_test.py): fullstack test checker
@@ -99,3 +104,20 @@ Windows agentic worker:
 - agentic 默认写 proposal，不直接覆盖真实文件
 - 新 agentic 产物优先放在 `generated/agentic/`
 - 核心共享文档如 `api-contract` 默认对 agentic lane 只读
+
+## 常驻启动建议
+
+WSL 启动并立即做本平台健康检查：
+
+```bash
+RUN_HEALTH_CHECK=1 ./run_wsl_stack.sh
+```
+
+Windows 启动并立即做本平台健康检查：
+
+```powershell
+.\run_windows_stack.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -RunHealthCheck
+```

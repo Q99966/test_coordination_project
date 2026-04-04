@@ -103,7 +103,150 @@
 python recover_interrupted_tasks.py --project-name voice-assistant --stale-minutes 30
 ```
 
-## 4. WSL 侧定时恢复
+### 3.4 健康检查脚本
+
+推荐在日常巡检或常驻运行后使用：
+
+```bash
+python check_stack_health.py --project-name voice-assistant
+```
+
+默认模式适合手工运行或混合运行场景，不会因为你没有启用常驻 stack 就直接报硬失败。
+
+只检查当前平台上的 pid：
+
+```bash
+python check_stack_health.py --project-name voice-assistant --scope auto
+```
+
+显式按 WSL 侧检查：
+
+```bash
+python check_stack_health.py --project-name voice-assistant --scope wsl
+```
+
+显式按 Windows 侧检查：
+
+```bash
+python check_stack_health.py --project-name voice-assistant --scope windows
+```
+
+如果你已经启用了 [run_wsl_stack.sh](/home/chen/workspace/test_coordination_project/coordination/run_wsl_stack.sh) 或 [run_windows_stack.ps1](/home/chen/workspace/test_coordination_project/coordination/run_windows_stack.ps1)，并且希望“进程不在就直接失败”，再加：
+
+```bash
+python check_stack_health.py --project-name voice-assistant --require-processes
+```
+
+它会统一检查：
+
+- `runtime/ops/` pid 文件
+- `project-sync-summary`
+- pending supervisor updates
+- 超过阈值的 `doing` 任务
+- `generated/agentic/proposals/` 下待审 proposal
+
+## 4. 一键启动与停止
+
+### 4.1 WSL stack
+
+启动：
+
+```bash
+chmod +x run_wsl_stack.sh stop_wsl_stack.sh
+./run_wsl_stack.sh
+```
+
+启动后立即做本平台健康检查：
+
+```bash
+RUN_HEALTH_CHECK=1 ./run_wsl_stack.sh
+```
+
+停止：
+
+```bash
+./stop_wsl_stack.sh
+```
+
+默认行为：
+
+- 启动 supervisor 循环
+- 启动 backend worker 循环
+- 日志写到 `runtime/ops/`
+- pid 文件写到 `runtime/ops/`
+
+可选环境变量：
+
+```bash
+PROJECT_NAME=voice-assistant
+SUPERVISOR_INTERVAL=10
+BACKEND_INTERVAL=10
+PYTHON_BIN=python
+```
+
+例如：
+
+```bash
+PROJECT_NAME=voice-assistant SUPERVISOR_INTERVAL=15 BACKEND_INTERVAL=15 ./run_wsl_stack.sh
+```
+
+也可以指定健康检查等待时间：
+
+```bash
+RUN_HEALTH_CHECK=1 HEALTH_CHECK_DELAY=5 ./run_wsl_stack.sh
+```
+
+### 4.2 Windows stack
+
+启动：
+
+```powershell
+.\run_windows_stack.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination
+```
+
+启动后立即做本平台健康检查：
+
+```powershell
+.\run_windows_stack.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -RunHealthCheck
+```
+
+停止：
+
+```powershell
+.\stop_windows_stack.ps1
+```
+
+默认行为：
+
+- 启动 structured worker
+- 启动 agentic worker
+- pid 文件写到 `runtime\ops\`
+
+如需放开 agentic direct edits：
+
+```powershell
+.\run_windows_stack.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -AllowDirectToolEdits
+```
+
+如需调大启动后的健康检查等待时间：
+
+```powershell
+.\run_windows_stack.ps1 `
+  -ProjectName voice-assistant `
+  -Workspace D:\chenzhihan\Code\PythonCode\test_coordination_project\coordination `
+  -RunHealthCheck `
+  -HealthCheckDelaySeconds 5
+```
+
+## 5. WSL 侧定时恢复
 
 推荐每 10 分钟巡检一次。
 
@@ -132,7 +275,7 @@ crontab -l
 tail -f /tmp/coordination_recover.log
 ```
 
-## 5. Windows 定时恢复
+## 6. Windows 定时恢复
 
 如果你希望 Windows 也做巡检，可以用任务计划程序。
 
@@ -161,7 +304,7 @@ schtasks /Query /TN "CoordinationRecover" /V /FO LIST
 Get-Content .\recovery.log
 ```
 
-## 6. proposal-only 运维建议
+## 7. proposal-only 运维建议
 
 如果系统长期运行，建议保持以下默认策略：
 
@@ -175,7 +318,7 @@ Get-Content .\recovery.log
 - 出问题时更容易审计
 - proposal 可以复查、回滚、对比
 
-## 7. 运行痕迹查看
+## 8. 运行痕迹查看
 
 ### 7.1 structured worker
 
@@ -193,7 +336,7 @@ Get-Content .\runtime\gemini_agentic_worker\task-000030\stdout.txt
 Get-Content .\runtime\gemini_agentic_worker\task-000030\stderr.txt
 ```
 
-### 7.3 summary
+### 8.3 summary
 
 WSL:
 
@@ -207,9 +350,32 @@ python supervisor.py
 - `## Agentic Proposals`
 - `## Incoming Updates`
 
-## 8. 常见异常与处理
+## 9. 健康检查
 
-### 8.1 任务卡在 `doing`
+最推荐的日常自检命令：
+
+```bash
+python check_stack_health.py --project-name voice-assistant
+```
+
+如果系统已经跑成长驻模式，这条命令会告诉你：
+
+- 本平台对应的 pid 是否还活着
+- 另一侧平台的 pid 文件是否存在
+- `project-sync-summary` 是否新鲜
+- 是否还有 pending supervisor updates
+- 是否存在超时 `doing` 任务
+- 是否还有待人工 promote 的 proposal
+
+如果你只想看超时阈值为 30 分钟以外的卡死任务：
+
+```bash
+python check_stack_health.py --project-name voice-assistant --stale-minutes 30
+```
+
+## 10. 常见异常与处理
+
+### 10.1 任务卡在 `doing`
 
 最常见原因：
 
@@ -224,7 +390,7 @@ python recover_interrupted_tasks.py --project-name voice-assistant --stale-minut
 python recover_interrupted_tasks.py --project-name voice-assistant --stale-minutes 30
 ```
 
-### 8.2 agentic proposal 没有生成
+### 10.2 agentic proposal 没有生成
 
 先看 runtime：
 
@@ -245,7 +411,7 @@ python supervisor.py
 find generated/agentic/proposals -type f
 ```
 
-### 8.3 worker 没有消费到任务
+### 10.3 worker 没有消费到任务
 
 先确认任务状态和路由：
 
@@ -265,7 +431,7 @@ PY
 - status 是否是 worker 可消费状态
 - route 是否和当前 lane 匹配
 
-### 8.4 `api-contract` 被污染
+### 10.4 `api-contract` 被污染
 
 当前系统已经对 agentic lane 做了保护。  
 如果你怀疑 contract 被污染，先运行：
@@ -284,7 +450,7 @@ pprint.pp(get_document('api-contract'))
 PY
 ```
 
-## 9. 巡检清单
+## 11. 巡检清单
 
 日常巡检建议只看这些：
 
@@ -294,15 +460,16 @@ PY
 4. `runtime/` 是否出现持续的 CLI 参数错误或解码错误
 5. `api-contract` 是否仍是合法结构
 
-## 10. 推荐运维节奏
+## 12. 推荐运维节奏
 
-### 10.1 日常运行
+### 12.1 日常运行
 
 - 常驻 worker
 - 每 10 分钟恢复巡检
+- 定期运行健康检查
 - proposal 人工审核
 
-### 10.2 长任务运行
+### 12.2 长任务运行
 
 默认使用：
 
@@ -311,17 +478,18 @@ PY
 
 不要默认让长任务直接落到真实 repo 文件。
 
-### 10.3 出故障时
+### 12.3 出故障时
 
 建议按这个顺序：
 
-1. 看任务状态
-2. 看 runtime stdout/stderr
-3. 跑恢复脚本
-4. 再重启对应 worker
-5. 最后跑 `supervisor.py` 收敛状态
+1. 先跑 `python check_stack_health.py --project-name voice-assistant`
+2. 看任务状态
+3. 看 runtime stdout/stderr
+4. 跑恢复脚本
+5. 再重启对应 worker
+6. 最后跑 `supervisor.py` 收敛状态
 
-## 11. 推荐文档入口
+## 13. 推荐文档入口
 
 - 使用手册： [USAGE_GUIDE.md](/home/chen/workspace/test_coordination_project/coordination/docs/USAGE_GUIDE.md)
 - 架构文档： [ARCHITECTURE.md](/home/chen/workspace/test_coordination_project/coordination/docs/ARCHITECTURE.md)
