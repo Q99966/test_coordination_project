@@ -1,0 +1,16 @@
+{
+  "title": "Agentic task completed",
+  "status": "done",
+  "summary": "Agentic worker skeleton consumed the routed task, updated a shared note, and produced a workspace artifact.",
+  "related_document_id": "frontend-agentic-handoff",
+  "document": {
+    "document_id": "frontend-agentic-handoff",
+    "document_type": "design",
+    "document_title": "Frontend Agentic Handoff",
+    "document_content": "# Frontend Agentic Handoff\n\n- Explored the routed frontend task.\n- Captured an agentic handoff summary for supervisor review.\n- Produced a workspace artifact to prove the agentic lane can emit files."
+  },
+  "code_artifact": {
+    "code_path": "generated/frontend_agentic_note.txt",
+    "code_content": "Agentic worker skeleton produced this workspace artifact through the routed frontend lane."
+  }
+}

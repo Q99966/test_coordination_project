@@ -1,0 +1,16 @@
+{
+  "title": "Task completed: Frontend contract follow-up",
+  "status": "done",
+  "summary": "Updated frontend handoff notes and emitted a runtime artifact.",
+  "related_document_id": "frontend-handoff-note",
+  "document": {
+    "document_id": "frontend-handoff-note",
+    "document_type": "design",
+    "document_title": "Frontend Handoff Note",
+    "document_content": "# Frontend Handoff Note\n\n- Confirmed the frontend expects `message_id` in task update responses.\n- Prepared a Windows-side runtime artifact for the shared workspace."
+  },
+  "code_artifact": {
+    "code_path": "generated/windows_gemini_note.txt",
+    "code_content": "Windows Gemini worker produced this artifact through the adapter skeleton."
+  }
+}

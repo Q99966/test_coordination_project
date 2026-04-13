@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+.venv/
+
+# Local Codex / editor state
+.codex
+.DS_Store
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Python test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime output and logs
+runtime/
+*.log
+
+# Generated demo artifacts should not be source-controlled by default
+generated/
+
+# Local database or temp files if added later
+*.sqlite3
+*.db
+tmp/
